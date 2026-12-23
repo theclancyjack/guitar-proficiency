@@ -1,5 +1,5 @@
-// Spaced repetition for a small deck: seven cards, one per mode. The key is never a card;
-// it is drawn at random each time, so a mode is only "known" when it holds in any key.
+// Spaced repetition for small decks: one card for each mode, triad or chord. The key is never a card;
+// it is drawn at random each time, so a card is only "known" when it holds in any key.
 (function (global) {
   'use strict';
 
@@ -54,9 +54,9 @@
   }
 
   // What to ask next: due cards, then new ones, then cards still being learned,
-  // then extra practice weighted toward the weakest. Never the same mode twice running.
+  // then extra practice weighted toward the weakest. Never the same card twice running, unless it is the only one.
   function next(cards, count, last, now, rng = Math.random) {
-    const ids = Array.from({ length: count }, (_, i) => i).filter((i) => i !== last);
+    const ids = Array.from({ length: count }, (_, i) => i).filter((i) => i !== last || count === 1);
     const byDue = (a, b) => cards[a].due - cards[b].due;
     const due = ids.filter((i) => scheduled(cards[i]) && cards[i].due <= now).sort(byDue);
     if (due.length) return { index: due[0], kind: 'review' };
@@ -76,7 +76,7 @@
     return ids[ids.length - 1];
   }
 
-  // How well a mode sticks, named as in Anki: a gap of three weeks or more is mature.
+  // How well a card sticks, named as in Anki: a gap of three weeks or more is mature.
   const MATURE = 21;
   function stage(card) {
     if (!scheduled(card)) return 'new';
@@ -99,7 +99,7 @@
   // Median of the last ten, so one coffee break does not skew it.
   const typicalTime = (card) => (card ? median(card.answers.slice(-10).map((a) => a.ms)) : null);
 
-  // The mode that takes longest, once at least two have three answers to compare.
+  // The card that takes longest, once at least two have three answers to compare.
   function slowest(cards, count) {
     const ready = Array.from({ length: count }, (_, i) => i).filter((i) => cards[i] && cards[i].answers.length >= 3);
     if (ready.length < 2) return null;
@@ -107,17 +107,20 @@
   }
 
   // Keys come from a shuffled bag of twelve, and never repeat across the seam.
-  function nextKey(bag, last, rng = Math.random) {
+  // A deck that uses fewer keys takes the next one it can use and leaves the others in the bag.
+  const KEYS = Array.from({ length: 12 }, (_, i) => i);
+  function nextKey(bag, last, keys = KEYS, rng = Math.random) {
     let left = bag.slice();
-    if (!left.length) {
-      left = Array.from({ length: 12 }, (_, i) => i);
+    if (!left.some((key) => keys.includes(key))) {
+      left = KEYS.slice();
       for (let i = 11; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         [left[i], left[j]] = [left[j], left[i]];
       }
-      if (left[11] === last) left.reverse();
+      if (left.findLast((key) => keys.includes(key)) === last) left.reverse();
     }
-    const key = left.pop();
+    const at = left.findLastIndex((key) => keys.includes(key));
+    const [key] = left.splice(at, 1);
     return { key, bag: left };
   }
 

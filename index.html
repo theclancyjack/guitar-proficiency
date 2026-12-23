@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Guitar Proficiency</title>
-<meta name="claude:search" content="Guitar proficiency practice: a spaced-repetition drill for the seven modes in random keys, and a mock exam generator for levels 1 to 8.">
-<meta name="description" content="Drill the seven modes in random keys and run a mock guitar proficiency exam for levels 1 to 8.">
+<meta name="claude:search" content="Guitar proficiency practice for levels 1 to 8: every requirement, a spaced-repetition drill for scales, modes, triads, chords and arpeggios, and a mock exam generator.">
+<meta name="description" content="Every requirement for guitar proficiency levels 1 to 8, a drill for scales, modes, triads, chords and arpeggios in random keys, and a mock exam.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="Guitar Proficiency">
-<meta property="og:description" content="Drill the seven modes in random keys and run a mock guitar proficiency exam for levels 1 to 8.">
+<meta property="og:description" content="Every requirement for guitar proficiency levels 1 to 8, a drill for scales, modes, triads, chords and arpeggios in random keys, and a mock exam.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://theclancyjack.github.io/guitar-proficiency/">
 <meta property="og:image" content="https://theclancyjack.github.io/guitar-proficiency/docs/drill.png">
@@ -19,10 +19,11 @@
   <p class="brand" data-t="brand"></p>
   <nav>
     <a href="#drill" id="tab-drill" data-t="drill"></a>
+    <a href="#guide" id="tab-guide" data-t="guide"></a>
     <a href="#exam" id="tab-exam" data-t="exam"></a>
     <a href="#progress" id="tab-progress" data-t="progress"></a>
   </nav>
-  <button type="button" class="plain" id="language" data-t="switchTo"></button>
+  <div class="languages" id="languages" role="group"></div>
 </header>
 
 <main>
@@ -35,6 +36,7 @@
   </div>
 
   <section id="drill-view" class="worktop" hidden>
+    <div class="topics segmented" id="topics" role="group"></div>
     <h1 class="title" id="drill-title"></h1>
     <p class="scope" id="drill-status"></p>
     <div class="work">
@@ -54,22 +56,15 @@
 
   <section id="drill-board" hidden>
     <h2 data-t="boardTitle"></h2>
-    <table class="board-table">
-      <thead><tr>
-        <th scope="col" data-t="colMode"></th>
-        <th scope="col" class="wide" data-t="colFormula"></th>
-        <th scope="col" data-t="colAccuracy"></th>
-        <th scope="col" data-t="colTime"></th>
-        <th scope="col" data-t="colNext"></th>
-      </tr></thead>
-      <tbody id="board"></tbody>
-    </table>
+    <table class="board-table" id="board"></table>
     <button type="button" class="plain" id="reset-drill"></button>
     <details>
       <summary data-t="howTitle"></summary>
       <ul id="how"></ul>
     </details>
   </section>
+
+  <section id="guide-view" hidden></section>
 
   <section id="exam-view" hidden>
     <div class="exam-head">
@@ -87,10 +82,6 @@
       <button type="button" class="primary" id="save-result" data-t="saveResult"></button>
       <span id="save-note" role="status"></span>
     </div>
-    <details id="chord-list">
-      <summary id="chord-list-title"></summary>
-      <div id="chord-list-body"></div>
-    </details>
     <h2 data-t="resultsTitle"></h2>
     <div id="results"></div>
   </section>
@@ -109,11 +100,22 @@
 <script src="js/theory.js"></script>
 <script src="js/exam.js"></script>
 <script src="js/scheduler.js"></script>
+<script src="js/drill.js"></script>
 <script src="js/journal.js"></script>
 <script src="js/fretboard.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/calls.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/lang/en.js"></script>
+<script src="js/lang/ja.js"></script>
+<script src="js/lang/es.js"></script>
+<script src="js/lang/fr.js"></script>
+<script src="js/lang/de.js"></script>
+<script src="js/lang/zh-Hans.js"></script>
+<script src="js/lang/zh-Hant.js"></script>
+<script src="js/lang/vi.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
   "name": "guitar-proficiency",
   "version": "1.0.0",
   "private": true,
-  "description": "Mode drill and mock exam for eight levels of guitar proficiency",
+  "description": "Requirements, drill and mock exam for eight levels of guitar proficiency",
   "license": "MIT",
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",

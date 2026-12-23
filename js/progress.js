@@ -1,10 +1,9 @@
-// The progress page: streak, calendar, how well each mode sticks, trends, history and backups.
+// The progress page: streak, calendar, how well each card sticks, trends, history and backups.
 (function (global) {
   'use strict';
-  const { theory: T, exam: E, scheduler: S, journal: J, charts } = global.GP;
+  const { drill: D, scheduler: S, journal: J, calls, charts } = global.GP;
   const { el, svg } = global.GP.dom;
 
-  const SCALES = E.LEVELS.slice(0, 4).map(E.scaleOf);
   const YEAR = 53 * 7;
   const AHEAD = 14; // days in the forecast
   const RECENT = 30; // days in the trends
@@ -12,7 +11,6 @@
   const STAGES = ['new', 'learning', 'young', 'mature'];
 
   const minutes = (ms) => (ms ? Math.max(1, Math.round(ms / S.MINUTE)) : 0);
-  const percent = (n) => `${Math.round(n * 100)}%`;
 
   // Days are plain dates, so format them as UTC to keep the time zone out of it.
   function dates(t) {
@@ -53,7 +51,7 @@
 
   function dayText(t, d, date) {
     if (!d.answers && !d.exams) return t.dayEmpty(date);
-    return t.dayLine(date, d.answers ? t.dayAnswers(d.answers, percent(d.remembered / d.answers), minutes(d.ms)) : null, d.exams);
+    return t.dayLine(date, d.answers ? t.dayAnswers(d.answers, t.percent(d.remembered / d.answers), minutes(d.ms)) : null, d.exams);
   }
 
   function calendar({ t, journal, today, date }) {
@@ -76,18 +74,20 @@
         LEVELS[i + 1] ? t.fromTo(n, LEVELS[i + 1] - 1) : t.orMore(n))), el('li', {}, t.answersADay)));
   }
 
-  function modeMap({ t, decks }) {
-    const wait = (card) => (card.days < 30 ? t.units.d(Math.round(card.days)) : t.units.mo((card.days / 30).toFixed(1)));
-    const cell = (scale, name, card) => {
+  function cardMap({ t, decks, level }) {
+    const wait = (card) => (card.days < 30 ? t.units.d(Math.round(card.days)) : t.units.mo(t.num(card.days / 30, 1)));
+    const cell = ({ deck, item, index }) => {
+      const card = (decks[deck] || {})[index];
       const stage = S.stage(card);
-      return el('li', { class: `mode stage-${stage}` }, el('strong', {}, name), el('span', {}, stage === 'young' || stage === 'mature' ? t.gap(wait(card)) : t.stages[stage]));
+      return el('li', { class: `card stage-${stage}` }, el('strong', {}, calls.cardName(t, item, level, index)),
+        el('span', {}, stage === 'young' || stage === 'mature' ? t.gap(wait(card)) : t.stages[stage]));
     };
     return el('section', { class: 'block' },
-      el('h2', {}, t.modesTitle), el('p', { class: 'caption' }, t.modesNote),
+      el('h2', {}, t.cardsTitle(level)), el('p', { class: 'caption' }, t.cardsNote),
       el('ul', { class: 'legend' }, ...STAGES.map((s) => el('li', {}, swatch(`stage-${s}`), t.stageLegend[s]))),
-      ...SCALES.map((scale) => el('div', { class: 'mode-row' },
-        el('h3', {}, t.scaleName(scale)),
-        el('ol', {}, ...T.MODES[scale].map(([name], i) => cell(scale, name, (decks[scale] || {})[i]))))));
+      ...D.ITEMS.map((item) => el('div', { class: 'card-row' },
+        el('h3', {}, calls.topicName(t, item, level)),
+        el('ol', {}, ...D.cardsIn(level, item).map(cell)))));
   }
 
   function trends({ t, journal, decks, today, date }) {
@@ -113,8 +113,8 @@
         counts, caption, ticks: [[0, dayName(0)], [6, dayName(6)], [AHEAD - 1, dayName(AHEAD - 1)]], label: `${t.forecastTitle}. ${t.forecastIdle(total, later)}`,
         say: (i) => (i === null ? t.forecastIdle(total, later) : t.forecastLine(i ? date.long(today + i) : t.today, counts[i])),
       })),
-      lineOf(t.timeTitle, t.timeIdle, (p) => p.ms / 1000, null, (v) => t.seconds(String(v)), (p) => t.seconds((p.ms / 1000).toFixed(1))),
-      lineOf(t.rememberedTitle, t.rememberedIdle, (p) => p.remembered, 1, percent, (p) => percent(p.remembered)));
+      lineOf(t.timeTitle, t.timeIdle, (p) => p.ms / 1000, null, (v) => t.seconds(t.num(v, v % 1 ? 1 : 0)), (p) => t.seconds(t.num(p.ms / 1000, 1))),
+      lineOf(t.rememberedTitle, t.rememberedIdle, (p) => p.remembered, 1, t.percent, (p) => t.percent(p.remembered)));
   }
 
   const table = (heads, rows, className) => el('table', { class: className },
@@ -125,16 +125,18 @@
     const days = Object.keys(journal.days).map(Number).sort((a, b) => b - a).slice(0, 60).map((day) => J.on(journal, day));
     return el('details', {}, el('summary', {}, t.byDay),
       table([t.colDate, t.colAnswers, t.rememberedTitle, t.colPractice, t.exam], days.map((d) => [
-        date.long(d.day), String(d.answers), d.answers ? percent(d.remembered / d.answers) : '', d.ms ? t.units.m(minutes(d.ms)) : '', d.exams ? String(d.exams) : '',
-      ])));
+        date.long(d.day), String(d.answers), d.answers ? t.percent(d.remembered / d.answers) : '', d.ms ? t.units.m(minutes(d.ms)) : '', d.exams ? String(d.exams) : '',
+      ]), 'even'));
   }
 
   function history({ t, state, journal, date, clockText }) {
-    const answers = journal.log.map(([at, scale, index, key, byNumber, rating, ms]) => ({
+    const answers = journal.log.map(([at, deck, index, key, variant, rating, ms]) => ({
       at,
       cells() {
-        const mode = byNumber ? T.modeOfParent(scale, index, key) : T.modeOnRoot(scale, index, key);
-        return [date.moment(at), `${mode.root} ${mode.name}`, t.ratings[rating - 1], t.seconds((ms / 1000).toFixed(1))];
+        const { mode, call, item, level } = D.describe({ deck, index, key, variant });
+        const asked = mode ? [`${mode.root} ${mode.name}`] : [...calls.words(t, call), calls.topicName(t, item, level)];
+        const question = [asked[0], ...(asked.length > 1 ? [el('small', {}, asked.slice(1).join(t.comma))] : [])];
+        return [date.moment(at), question, t.ratings[rating - 1], t.seconds(t.num(ms / 1000, 1))];
       },
     }));
     const exams = state.results.map((r) => ({
@@ -146,7 +148,7 @@
     const more = el('button', { type: 'button' }, t.showMore);
     let shown = 0;
     const add = (count) => {
-      body.append(...entries.slice(shown, shown + count).map((e) => el('tr', {}, ...e.cells().map((c) => el('td', {}, c)))));
+      body.append(...entries.slice(shown, shown + count).map((e) => el('tr', {}, ...e.cells().map((c) => el('td', {}, ...[c].flat())))));
       shown += count;
       more.hidden = shown >= entries.length;
     };
@@ -171,7 +173,7 @@
     picker.addEventListener('change', async () => {
       const [file] = picker.files;
       if (!file) return;
-      const saved = J.readBackup(await file.text(), SCALES);
+      const saved = J.readBackup(await file.text(), D.DECKS);
       picker.value = '';
       question.hidden = !saved;
       if (!saved) { status.textContent = t.badFile; return; }
@@ -193,15 +195,15 @@
 
   function render(container, context) {
     const today = S.dayNumber(Date.now());
-    const all = { ...context, today, date: dates(context.t), decks: context.state.drill.scales };
+    const all = { ...context, today, date: dates(context.t), level: context.state.level, decks: context.state.drill.decks };
     const started = J.totals(all.journal).days > 0;
     container.replaceChildren(
       el('h1', { class: 'title' }, all.t.progressTitle), ...summary(all),
-      ...(started ? [calendar(all)] : []), modeMap(all),
+      ...(started ? [calendar(all)] : []), cardMap(all),
       ...(started ? [trends(all), dayTable(all), history(all)] : []),
       dataBlock(all));
     for (const box of container.querySelectorAll('[data-end]')) box.scrollLeft = box.scrollWidth;
   }
 
-  global.GP = Object.assign(global.GP || {}, { progress: { render, SCALES } });
+  global.GP = Object.assign(global.GP || {}, { progress: { render } });
 })(window);

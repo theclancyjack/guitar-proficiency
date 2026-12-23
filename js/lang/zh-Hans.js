@@ -1,0 +1,202 @@
+GP.language('zh-Hans', 'zh-CN', ({ SCALE, capital, num }) => ({
+  name: '简体中文',
+  language: '语言',
+  drill: '练习',
+  guide: '考试内容',
+  exam: '模拟考试',
+  progress: '学习记录',
+  level: 'Level',
+  noStorage: '这个浏览器禁止了存储功能，关闭页面后进度会丢失。',
+
+  // ---------- the exam items ----------
+  sections: { scales: '音阶', triads: '三和弦', chords: '四音和弦', performance: '演奏' },
+  items: {
+    mainScale: '音阶', secondScale: '第二种音阶', triads: '三和弦', triadArpeggios: '三和弦琶音',
+    chords: '和弦', chordArpeggios: '和弦琶音', piece: '自选曲目', reading: '视奏',
+  },
+  octaves: (n) => `${n} 个八度`,
+  task(id, level, { scale, octaves, quality, list, chords }) {
+    const all = 'Major、minor、augmented、diminished';
+    const start = level <= 2 ? '根音' : '任意一个和弦音';
+    switch (id) {
+      case 'mainScale': return `${capital(scale)}，${octaves}，七个音级都要能作为起始音。`;
+      case 'secondScale': return level % 4
+        ? `${capital(scale)}，${octaves}，从根音开始。`
+        : `Major pentatonic（1 2 3 5 6）和 minor pentatonic（1 2 ♭3 5 6），${octaves}，从根音开始。`;
+      case 'triads': return [
+        `${all} 密集排列三和弦。从原位开始，横跨指板弹一个八度。`,
+        `${all} 密集排列三和弦，四组弦都要弹：1-2-3、2-3-4、3-4-5、4-5-6。从任意转位开始，向上一个八度再弹回来。`,
+        'Major 和 minor 开放排列（spread）三和弦，一个八度，从任意转位开始。',
+        'Augmented 和 diminished 开放排列（spread）三和弦，一个八度，从任意转位开始。',
+      ][level - 1] || (level === 8
+        ? `${all} 三和弦，以半音阶式的声部进行连接，密集和开放排列都要弹。`
+        : `C ${scale} 的七个三和弦，以声部进行走完六个 cycle。原位、第一转位、第二转位都要能开始，密集和开放排列都要弹。`);
+      case 'triadArpeggios': return `${level <= 4 ? all : capital(quality)} 三和弦琶音，${octaves}，从${start}开始。`;
+      case 'chords': return `List ${list} 的 ${chords} 个和弦，${['每个弹一种按法', '每个弹两种按法', '弹出所有转位，调自己选', '每个调都要弹出所有转位'][Math.ceil(level / 2) - 1]}。`;
+      case 'chordArpeggios': return `List ${list} 的 ${chords} 个和弦弹成琶音，${octaves}，从${start}开始。`;
+      case 'piece': return level <= 4 ? '老师认可的曲目，最长三分钟。要准备乐谱给考官。' : '老师认可的曲目。';
+      case 'reading': return '符合你程度的乐谱：单音，以及用节奏斜线记谱的和弦。';
+    }
+  },
+  tempo: { scales: '最低速度：四分音符 = 60，弹十六分音符。', arpeggios: '最低速度：四分音符 = 60，弹八分音符。' },
+  comma: '，',
+  inversion: ['原位', '第一转位', '第二转位'],
+  close: '密集', spread: '开放',
+  voicing: ['一种按法', '两种按法', '所有转位'],
+  fromDegree: (label, name) => (label === '1' ? '从根音开始' : `从 ${label}（${name}）开始`),
+  fromTone: (label) => (label === '1' ? '从根音' : `从 ${label} 音`),
+  startsFrom: (inversion) => `从${inversion}开始`,
+  startsIn: (inversion) => `第一个和弦用${inversion}`,
+  stringsCall: (set) => `第 ${set} 弦`,
+  yourKey: '调自选',
+  exampleCall: (example, book) => (book ? `视奏 level ${book}，范例 ${example}` : `范例 ${example}`),
+
+  // ---------- answers ----------
+  neckLabel: (what) => `指板图：${what}`,
+  ascending: '上行', descending: '下行',
+  lowToHigh: '由低到高',
+  fretsOn: (frets) => `第 ${frets} 品`,
+  oneWay: '这是其中一种流畅的走法，最高音写在最上面。换起始八度或方向也可以。',
+  fromC: '以 C 为例',
+  dropTones: '音比四根手指能按的多，通常先省略根音和 5 音。',
+  ringed: '圈起来的是起始音。',
+
+  // ---------- drill ----------
+  everything: '全部',
+  modes: '调式',
+  topic: '练习范围',
+  drillTitle: (scale) => `${capital(SCALE[scale])} 的七个调式`,
+  drillStatus: (kind, due, fresh, today) => `${{ review: '复习', new: '新卡片', extra: '加练' }[kind]}。到期 ${due} 张，新卡 ${fresh} 张，今天答了 ${today} 题。`,
+  askDegree: (n, parent, scale) => `${parent} ${SCALE[scale]} 的第 ${n} 个调式`,
+  hint: '先弹，再看答案。',
+  hintDegree: '说出名称、弹出来，再看答案。',
+  builds: (chord) => `配 ${chord}`,
+  took: (time) => `这题用了 ${time}`,
+  seconds: (s) => `${s} 秒`,
+  show: '看答案',
+  skip: '跳过',
+  ratings: ['重来', '困难', '良好', '简单'],
+  unchanged: '不改排程',
+  ask: '调式出题方式',
+  askBoth: '混合', askName: '名称', askNumber: '音级',
+  neck: '指板',
+  neckPosition: '单一把位', neckWhole: '整个指板',
+  labels: '标注',
+  labelDegrees: '音级', labelNotes: '音名',
+  emptyNeck: '空白指板，等你看答案',
+  otherFingering: '音对就行，指法可以用你自己的。',
+
+  boardTitle: '你的卡片',
+  colCard: '卡片', colFormula: '构成', colAccuracy: '答对', colTime: '通常用时', colNext: '下次复习',
+  colTopic: '项目', colLearned: '学会', colDue: '到期',
+  notYet: '还没考过',
+  accuracy: (ok, all) => `${ok} / ${all}`,
+  slowest: '最慢',
+  now: '现在',
+  in: (time) => `${time}后`,
+  units: { m: (n) => `${n} 分钟`, h: (n) => `${n} 小时`, d: (n) => `${n} 天`, mo: (n) => `${n} 个月` },
+  resetDrill: '清除这些卡片的进度',
+  confirmReset: '再按一次就清除',
+
+  howTitle: '这个练习怎么用',
+  how: [
+    '每一级有六组卡片：调式、第二种音阶、三和弦、三和弦琶音、和弦、和弦琶音。“全部”会混在一起考。自选曲目和视奏没有标准答案，只放在模拟考试里。',
+    '一张卡片是一个调式、三和弦、cycle 或和弦。调、转位、弦组和起始音每次随机抽取，所以要在任何地方都弹得出来，才算真的会。',
+    '看完答案后给自己评分。“重来”一分钟后再考；按三次“良好”就排到明天，之后间隔越来越长。',
+    '没有到期的卡片也能继续练。加练会多出你常错或最慢的卡片，除非按“重来”，否则不影响排程。',
+    '一天算到凌晨 4 点，练过半夜还是算同一天。连续天数、日历和答题记录都在“学习记录”。',
+    '答对率看最近 20 题。用时取最近 10 题的中位数，从出题算到你按下看答案。',
+    '快捷键：空格键看答案，再按一次等于“良好”；1 到 4 评分；S 跳过。',
+  ],
+
+  // ---------- requirements ----------
+  guideTitle: (level) => `Level ${level} 考试内容`,
+  guideSource: '吉他系 2003 年 9 月 17 日版 level 表的全部内容，用我们自己的文字整理。考前请向系里确认最新要求。',
+  keysAre: (keys) => `调：${keys}。`,
+  allKeys: '全部十二个调。',
+  parallelKeys: '小调与同主音大调对应：C major 对应 C melodic minor。',
+  fortyEight: '原表写的是“48 to 48”，最可能是指全部 48 个三和弦（12 个根音乘 4 种性质）。请向老师确认。',
+  drillThis: '练这一项',
+  tablesTitle: '要背的音',
+  root: '根音',
+  cover: '遮住音名',
+  uncover: '全部显示',
+  reveal: '显示',
+  colMode: '调式', colNotes: '组成音', colChord: '和弦', colTriad: '三和弦',
+  cyclesNote: '数字是每个根音向上到下一个根音的音程。走完七个和弦就回到第一个。',
+  chordList: (list) => `List ${list}`,
+
+  // ---------- mock exam ----------
+  examTitle: (level) => `Level ${level} 模拟考试`,
+  timerStart: '开始计时', timerPause: '暂停计时', timerResume: '继续计时',
+  total: (score) => `${score} / 100`,
+  newExam: '重新出题',
+  newCalls: '换一组',
+  print: '打印',
+  score: '得分',
+  scoreFor: (item, max) => `${item}得分，满分 ${max}`,
+  pieceName: '曲名',
+  saveResult: '保存成绩',
+  saved: '已保存',
+  resultsTitle: '成绩记录',
+  noResults: '至少给一题打分再保存，下次就能比较。',
+  colDate: '日期', colLevel: 'Level', colScore: '分数', colDuration: '用时',
+  clearResults: '清除成绩',
+
+  // ---------- progress ----------
+  progressTitle: '学习记录',
+  nothingYet: '还没有记录',
+  nothingYetMore: '练习一题，或保存一次模拟考试成绩，这里就会开始记录。',
+  startDrill: '开始练习',
+  streak: (n) => `连续 ${n} 天`,
+  noStreak: '目前没有连续天数',
+  summary: ({ answers, minutes, longest, allAnswers, allDays }) => `今天答了 ${answers} 题${answers ? `，练了 ${minutes} 分钟` : ''}。最长连续 ${longest} 天。总共 ${allDays} 天、${num(allAnswers)} 题。`,
+  calendarTitle: '练习日历',
+  calendarIdle: (n) => `过去一年练了 ${n} 天。指向或点一天看详情。`,
+  calendarLabel: (n) => `过去一年的练习日历，练了 ${n} 天。用方向键查看每一天。`,
+  dayEmpty: (date) => `${date}：没有练习`,
+  dayAnswers: (n, remembered, minutes) => `答了 ${n} 题，记得 ${remembered}，练了 ${minutes} 分钟`,
+  dayLine: (date, answers, exams) => `${date}：${[answers, exams ? `模拟考试 ${exams} 次` : null].filter(Boolean).join('，')}`,
+  fromTo: (a, b) => `${a} 到 ${b}`,
+  orMore: (n) => `${n} 以上`,
+  answersADay: '一天的题数',
+  cardsTitle: (level) => `Level ${level} 记得多牢`,
+  cardsNote: '间隔是两次复习之间的时间。到期时答对，间隔就会变长。',
+  stages: { new: '还没考过', learning: '学习中' },
+  stageLegend: { new: '还没考过', learning: '学习中', young: '间隔不到 21 天', mature: '间隔 21 天以上，已经很牢' },
+  gap: (time) => `间隔 ${time}`,
+  today: '今天',
+  forecastTitle: '接下来要复习的',
+  forecastIdle: (n, later) => `所有 level 合计，接下来 14 天有 ${n} 张卡片${later ? `，之后还有 ${later} 张` : ''}。`,
+  forecastLine: (date, n) => `${date}：${n ? `${n} 张卡片` : '没有到期的'}`,
+  timeTitle: '答题用时',
+  timeIdle: '每题通常用多久，最近 30 天。',
+  rememberedTitle: '记得的比例',
+  rememberedIdle: '没有按“重来”的题目，最近 30 天。',
+  pointLine: (date, value, n) => `${date}：${value}，共 ${n} 题`,
+  trendEmpty: '最近 30 天没有答题。',
+  byDay: '每天的数字',
+  colAnswers: '题数', colPractice: '练习时间',
+  historyTitle: '答题记录',
+  colWhen: '时间', colAsked: '题目', colRating: '评分', colTook: '用时',
+  showMore: '查看更多',
+
+  // ---------- backup ----------
+  dataTitle: '你的数据',
+  dataNote: '进度只保存在这台设备的这个浏览器里。清除网站数据会一起删掉，Safari 在你七天没打开这个页面时也可能删除。想保留或转移到另一台设备，就下载备份。',
+  download: '下载备份',
+  downloaded: '备份已下载',
+  restore: '恢复备份',
+  badFile: '这不是这个网站的备份文件，没有改动任何内容。',
+  confirmRestore: (date, n) => `${date ? `${date} 的备份` : '备份'}，共 ${num(n)} 题。恢复会取代这里现有的全部记录。`,
+  replace: '取代',
+  cancel: '取消',
+  restored: '备份已恢复',
+  eraseAll: '清除全部记录',
+  erased: '全部记录已清除',
+
+  footUnofficial: '非官方练习工具，与 Berklee College of Music 没有关系。考试要求请以系里公布的最新版本为准。',
+  footData: '进度只保存在这个浏览器里，不会发送到任何地方。',
+  footBy: '制作',
+  footSheet: '各级内容依据 2003 年 9 月 17 日版的吉他系 level 表。配分和题数参考',
+}));

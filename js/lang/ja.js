@@ -1,0 +1,202 @@
+GP.language('ja', 'ja-JP', ({ SCALE, capital, num }) => ({
+  name: '日本語',
+  language: '言語',
+  drill: '練習',
+  guide: '試験範囲',
+  exam: '模擬試験',
+  progress: '学習記録',
+  level: 'レベル',
+  noStorage: 'このブラウザは保存を許可していないため、ページを閉じると記録が消えます。',
+
+  // ---------- the exam items ----------
+  sections: { scales: 'スケール', triads: 'トライアド', chords: '4和音', performance: '演奏' },
+  items: {
+    mainScale: 'スケール', secondScale: '2つ目のスケール', triads: 'トライアド', triadArpeggios: 'トライアドのアルペジオ',
+    chords: 'コード', chordArpeggios: 'コードのアルペジオ', piece: '準備した曲', reading: '初見演奏',
+  },
+  octaves: (n) => `${n}オクターブ`,
+  task(id, level, { scale, octaves, quality, list, chords }) {
+    const all = 'Major、minor、augmented、diminished';
+    const start = level <= 2 ? 'ルート' : '任意のコードトーン';
+    switch (id) {
+      case 'mainScale': return `${capital(scale)} スケールを${octaves}。7つの度数のどこからでも始められるように。`;
+      case 'secondScale': return level % 4
+        ? `${capital(scale)} スケールをルートから${octaves}。`
+        : `Major pentatonic（1 2 3 5 6）と minor pentatonic（1 2 ♭3 5 6）をルートから${octaves}。`;
+      case 'triads': return [
+        `${all} のクローズ・トライアド。基本形から始めて、指板を横切って1オクターブ。`,
+        `${all} のクローズ・トライアドを4つの弦セットすべてで：1-2-3、2-3-4、3-4-5、4-5-6。任意の転回形から始めて、1オクターブ上がって戻る。`,
+        'Major と minor のスプレッド（オープン）・トライアドを1オクターブ。任意の転回形から。',
+        'Augmented と diminished のスプレッド（オープン）・トライアドを1オクターブ。任意の転回形から。',
+      ][level - 1] || (level === 8
+        ? `${all} のトライアドを半音階的なボイスリーディングでつなぐ。クローズとスプレッドの両方。`
+        : `C ${scale} の7つのトライアドを、ボイスリーディングで6つのサイクルに沿って弾く。基本形、第1転回形、第2転回形のそれぞれから、クローズとスプレッドの両方。`);
+      case 'triadArpeggios': return `${level <= 4 ? all : capital(quality)} トライアドのアルペジオを${octaves}。${start}から。`;
+      case 'chords': return `List ${list} の${chords}個のコード。${['それぞれ1つのフォーム', 'それぞれ2つのフォーム', 'すべての転回形、キーは自由', 'すべての転回形をすべてのキーで'][Math.ceil(level / 2) - 1]}。`;
+      case 'chordArpeggios': return `List ${list} の${chords}個のコードをアルペジオで${octaves}。${start}から。`;
+      case 'piece': return level <= 4 ? '講師の承認を受けた曲、3分以内。試験官用の楽譜が必要。' : '講師の承認を受けた曲。';
+      case 'reading': return 'レベルに合った譜面：単音と、リズムスラッシュで書かれたコード。';
+    }
+  },
+  tempo: { scales: '最低テンポ：4分音符 = 60 で16分音符。', arpeggios: '最低テンポ：4分音符 = 60 で8分音符。' },
+  comma: '、',
+  inversion: ['基本形', '第1転回形', '第2転回形'],
+  close: 'クローズ', spread: 'スプレッド',
+  voicing: ['1つのフォーム', '2つのフォーム', 'すべての転回形'],
+  fromDegree: (label, name) => (label === '1' ? 'ルートから' : `${label}（${name}）から`),
+  fromTone: (label) => (label === '1' ? 'ルートから' : `${label}度から`),
+  startsFrom: (inversion) => `${inversion}から`,
+  startsIn: (inversion) => `最初のコードは${inversion}`,
+  stringsCall: (set) => `${set}弦`,
+  yourKey: 'キーは自由',
+  exampleCall: (example, book) => (book ? `初見レベル${book}、例題${example}` : `例題${example}`),
+
+  // ---------- answers ----------
+  neckLabel: (what) => `指板図：${what}`,
+  ascending: '上行', descending: '下行',
+  lowToHigh: '低い音から順に',
+  fretsOn: (frets) => `フレット ${frets}`,
+  oneWay: 'なめらかなつなぎ方の一例です。一番上が最高音。別のオクターブや方向でもかまいません。',
+  fromC: 'C をルートにした例',
+  dropTones: '4音のフォームには収まりません。省くなら、まずルートと5度です。',
+  ringed: '丸で囲んだ音から始めます。',
+
+  // ---------- drill ----------
+  everything: 'すべて',
+  modes: 'モード',
+  topic: '練習する項目',
+  drillTitle: (scale) => `${capital(SCALE[scale])} のモード`,
+  drillStatus: (kind, due, fresh, today) => `${{ review: '復習', new: '新しいカード', extra: '追加練習' }[kind]}。復習待ち${due}枚、新規${fresh}枚、今日は${today}問回答。`,
+  askDegree: (n, parent, scale) => `${parent} ${SCALE[scale]} の第${n}モード`,
+  hint: '弾いてから答えを確認。',
+  hintDegree: '名前を言い、弾いてから答えを確認。',
+  builds: (chord) => `対応するコード：${chord}`,
+  took: (time) => `回答時間：${time}`,
+  seconds: (s) => `${s}秒`,
+  show: '答えを見る',
+  skip: 'スキップ',
+  ratings: ['もう一度', '難しい', '正解', '簡単'],
+  unchanged: '変更なし',
+  ask: 'モードの出題',
+  askBoth: '両方', askName: '名前', askNumber: '度数',
+  neck: '指板',
+  neckPosition: '1ポジション', neckWhole: '指板全体',
+  labels: '表示',
+  labelDegrees: '度数', labelNotes: '音名',
+  emptyNeck: '空の指板。答えを待っています',
+  otherFingering: '音が合っていれば、運指は自由です。',
+
+  boardTitle: 'カードの状況',
+  colCard: 'カード', colFormula: '構成', colAccuracy: '正答', colTime: '回答時間の目安', colNext: '次の復習',
+  colTopic: '項目', colLearned: '習得', colDue: '復習待ち',
+  notYet: 'まだ出題なし',
+  accuracy: (ok, all) => `${ok} / ${all}`,
+  slowest: '最も遅い',
+  now: '今',
+  in: (time) => `${time}後`,
+  units: { m: (n) => `${n}分`, h: (n) => `${n}時間`, d: (n) => `${n}日`, mo: (n) => `${n}か月` },
+  resetDrill: 'これらのカードをリセット',
+  confirmReset: 'もう一度押すと消去します',
+
+  howTitle: '練習のしくみ',
+  how: [
+    '各レベルに6つのカード集があります：モード、2つ目のスケール、トライアド、トライアドのアルペジオ、コード、コードのアルペジオ。「すべて」ではこれらを混ぜて出題します。準備した曲と初見演奏は正解が1つに決まらないので、模擬試験にだけ入っています。',
+    '1枚のカードは、1つのモード、トライアド、サイクル、またはコードです。キー、転回形、弦、開始音は毎回ランダムなので、どこでも弾けるようになって初めて覚えたことになります。',
+    '答えを見たら自分で評価します。「もう一度」は1分後に再出題。「正解」を3回押すと翌日になり、そこから間隔が伸びていきます。',
+    '復習待ちがなくても続けられます。追加練習では、間違えやすいカードや時間のかかるカードが多く出ます。「もう一度」を押さない限り、予定は変わりません。',
+    '1日は午前4時までです。夜中をまたいで練習しても同じ日に数えます。連続日数、カレンダー、履歴は「学習記録」にあります。',
+    '正答は直近20問が対象です。回答時間の目安は直近10問の中央値で、出題から答えを見るまでを計ります。',
+    'キー操作：スペースで答えを表示、もう一度押すと「正解」。1〜4で評価、Sでスキップ。',
+  ],
+
+  // ---------- requirements ----------
+  guideTitle: (level) => `レベル${level}の試験範囲`,
+  guideSource: 'ギター科のレベル表（2003年9月17日付）の内容すべてを、独自の文章でまとめたものです。受験前に、最新の内容を学科に確認してください。',
+  keysAre: (keys) => `キー：${keys}。`,
+  allKeys: '12キーすべて。',
+  parallelKeys: 'マイナーは同主調で対応します：C major には C melodic minor。',
+  fortyEight: '元の表には「48 to 48」とあります。おそらく48個すべてのトライアド（12のルート × 4種類）という意味です。講師に確認してください。',
+  drillThis: 'この項目を練習',
+  tablesTitle: '覚える音',
+  root: 'ルート',
+  cover: '音を隠す',
+  uncover: 'すべて表示',
+  reveal: '表示',
+  colMode: 'モード', colNotes: '構成音', colChord: 'コード', colTriad: 'トライアド',
+  cyclesNote: '数字は、ルートから次のルートへ上がる音程です。7つのコードを弾くと最初に戻ります。',
+  chordList: (list) => `List ${list}`,
+
+  // ---------- mock exam ----------
+  examTitle: (level) => `レベル${level}の模擬試験`,
+  timerStart: 'タイマー開始', timerPause: '一時停止', timerResume: '再開',
+  total: (score) => `${score} / 100`,
+  newExam: '新しい試験',
+  newCalls: '別の問題',
+  print: '印刷',
+  score: '得点',
+  scoreFor: (item, max) => `${item}の得点、満点${max}`,
+  pieceName: '曲名',
+  saveResult: '結果を保存',
+  saved: '保存しました',
+  resultsTitle: '結果',
+  noResults: '1項目以上に得点を入れて保存すると、次回と比べられます。',
+  colDate: '日付', colLevel: 'レベル', colScore: '得点', colDuration: '時間',
+  clearResults: '結果を消去',
+
+  // ---------- progress ----------
+  progressTitle: '学習記録',
+  nothingYet: 'まだ記録がありません',
+  nothingYetMore: '練習で1問答えるか、模擬試験を保存すると、ここに記録されます。',
+  startDrill: '練習を始める',
+  streak: (n) => `${n}日連続`,
+  noStreak: '連続記録はありません',
+  summary: ({ answers, minutes, longest, allAnswers, allDays }) => `今日：${answers}問${answers ? `、${minutes}分` : ''}。最長連続：${longest}日。合計：${allDays}日、${num(allAnswers)}問。`,
+  calendarTitle: '練習カレンダー',
+  calendarIdle: (n) => `この1年で${n}日練習しました。日を指すかタップすると詳細が見られます。`,
+  calendarLabel: (n) => `この1年の練習カレンダー。${n}日練習しました。矢印キーで1日ずつ確認できます。`,
+  dayEmpty: (date) => `${date}：練習なし`,
+  dayAnswers: (n, remembered, minutes) => `${n}問、正答率${remembered}、${minutes}分`,
+  dayLine: (date, answers, exams) => `${date}：${[answers, exams ? `模擬試験${exams}回` : null].filter(Boolean).join('、')}`,
+  fromTo: (a, b) => `${a}〜${b}`,
+  orMore: (n) => `${n}以上`,
+  answersADay: '1日の回答数',
+  cardsTitle: (level) => `レベル${level}の定着度`,
+  cardsNote: '間隔は復習と復習の間の時間です。復習待ちのカードに正解するたびに伸びます。',
+  stages: { new: '未学習', learning: '学習中' },
+  stageLegend: { new: '未学習', learning: '学習中', young: '間隔21日未満', mature: '間隔21日以上、定着済み' },
+  gap: (time) => `間隔 ${time}`,
+  today: '今日',
+  forecastTitle: '今後の復習',
+  forecastIdle: (n, later) => `全レベル合計で、今後14日間に${n}枚${later ? `、その後${later}枚` : ''}。`,
+  forecastLine: (date, n) => `${date}：${n ? `${n}枚` : '復習なし'}`,
+  timeTitle: '回答時間',
+  timeIdle: '1問あたりの目安、直近30日。',
+  rememberedTitle: '覚えていた割合',
+  rememberedIdle: '「もう一度」以外を選んだ割合、直近30日。',
+  pointLine: (date, value, n) => `${date}：${value}、${n}問`,
+  trendEmpty: '直近30日の回答はありません。',
+  byDay: '日ごとの記録',
+  colAnswers: '回答数', colPractice: '練習時間',
+  historyTitle: '回答履歴',
+  colWhen: '日時', colAsked: '問題', colRating: '評価', colTook: '時間',
+  showMore: 'もっと見る',
+
+  // ---------- backup ----------
+  dataTitle: 'データ',
+  dataNote: '記録はこの端末のこのブラウザにだけ保存されます。サイトデータを消去すると記録も消えます。Safari では、このページを7日間開かないと消えることがあります。残しておきたいときや別の端末に移すときは、バックアップをダウンロードしてください。',
+  download: 'バックアップをダウンロード',
+  downloaded: 'ダウンロードしました',
+  restore: 'バックアップを復元',
+  badFile: 'このページのバックアップではありません。何も変更していません。',
+  confirmRestore: (date, n) => `${date ? `${date}の` : ''}バックアップ、${num(n)}問。ここに保存されている記録はすべて置き換わります。`,
+  replace: '置き換える',
+  cancel: 'キャンセル',
+  restored: '復元しました',
+  eraseAll: 'すべての記録を消去',
+  erased: 'すべての記録を消去しました',
+
+  footUnofficial: '非公式の学習ツールです。Berklee College of Music とは関係ありません。受験前に、最新の試験要件を学科に確認してください。',
+  footData: '記録はこのブラウザに残り、どこにも送信されません。',
+  footBy: '制作：',
+  footSheet: '試験範囲は、2003年9月17日付のギター科レベル表に基づいています。配点と出題数の参考：',
+}));

@@ -7,17 +7,17 @@
   const LONGEST = 60e3; // an answer counts for a minute at most, so a break does not inflate practice time
 
   // days: { [day]: [answers, remembered, ms, exams] }
-  // log: [[at, scale, mode index, key, asked by degree, rating, ms]], oldest first
+  // log: [[at, deck, card, key, variant, rating, ms]], oldest first; drill.js explains the middle four
   const empty = () => ({ days: {}, log: [] });
 
   const dayOf = (journal, day) => (journal.days[day] ||= [0, 0, 0, 0]);
 
-  function addAnswer(journal, { at, scale, index, key, form, rating, ms }) {
+  function addAnswer(journal, { at, deck, index, key, variant, rating, ms }) {
     const day = dayOf(journal, S.dayNumber(at));
     day[0]++;
     if (rating > S.AGAIN) day[1]++;
     day[2] += Math.min(ms, LONGEST);
-    journal.log.push([at, scale, index, key, form === 'number' ? 1 : 0, rating, ms]);
+    journal.log.push([at, deck, index, key, variant, rating, ms]);
     if (journal.log.length > KEEP) journal.log.splice(0, journal.log.length - KEEP);
   }
   const addExam = (journal, at) => { dayOf(journal, S.dayNumber(at))[3]++; };
@@ -77,38 +77,42 @@
     }));
   }
 
+  // Called `scales` while the drill covered only modes.
+  const savedDecks = (drill) => drill.decks || drill.scales || {};
+
   // ---------- backup ----------
   const APP = 'guitar-proficiency';
   const backup = (state, journal, at) => JSON.stringify({ app: APP, version: 1, savedAt: at, state, journal });
 
   // A backup is a file someone picked, so nothing in it is trusted: only known fields of the right shape survive.
+  // `known` lists every deck with its number of cards and variants.
   const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
   const isCount = (v) => Number.isFinite(v) && v >= 0;
   const inRange = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
 
-  function cleanJournal(raw, scales) {
+  function cleanJournal(raw, known) {
     const journal = empty();
     if (!isObject(raw)) return journal;
     for (const [day, numbers] of Object.entries(isObject(raw.days) ? raw.days : {})) {
       if (/^\d{1,6}$/.test(day) && Array.isArray(numbers) && numbers.length === 4 && numbers.every(isCount)) journal.days[day] = numbers.slice();
     }
     journal.log = (Array.isArray(raw.log) ? raw.log : []).filter((row) => Array.isArray(row) && row.length === 7
-      && isCount(row[0]) && scales.includes(row[1]) && inRange(row[2], 0, 6) && inRange(row[3], 0, 11)
-      && inRange(row[4], 0, 1) && inRange(row[5], 1, 4) && isCount(row[6])).map((row) => row.slice()).slice(-KEEP);
+      && isCount(row[0]) && typeof row[1] === 'string' && Object.hasOwn(known, row[1]) && inRange(row[2], 0, known[row[1]].cards - 1) && inRange(row[3], 0, 11)
+      && inRange(row[4], 0, known[row[1]].variants - 1) && inRange(row[5], 1, 4) && isCount(row[6])).map((row) => row.slice()).slice(-KEEP);
     return journal;
   }
 
-  function cleanCards(raw, scales) {
+  function cleanDecks(raw, known) {
     const decks = {};
-    for (const scale of scales) {
-      if (!isObject(raw) || !isObject(raw[scale])) continue;
-      decks[scale] = {};
-      for (let i = 0; i < 7; i++) {
-        const c = raw[scale][i];
+    for (const [id, { cards }] of Object.entries(known)) {
+      if (!isObject(raw) || !isObject(raw[id])) continue;
+      decks[id] = {};
+      for (let i = 0; i < cards; i++) {
+        const c = raw[id][i];
         if (!isObject(c) || !Array.isArray(c.answers) || ![c.ease, c.days, c.step, c.due, c.reps, c.lapses].every(isCount)) continue;
         const { ease, days, step, due, reps, lapses } = c;
         const answers = c.answers.filter((a) => isObject(a) && isCount(a.ms)).map((a) => ({ ok: Boolean(a.ok), ms: a.ms }));
-        if (answers.length) decks[scale][i] = { ease, days, step, due, reps, lapses, answers };
+        if (answers.length) decks[id][i] = { ease, days, step, due, reps, lapses, answers };
       }
     }
     return decks;
@@ -119,21 +123,21 @@
     .map(({ at, level, score, elapsed }) => ({ at, level, score, elapsed }));
 
   // Returns what can be restored, or null when the file is not one of ours.
-  function readBackup(text, scales) {
+  function readBackup(text, known) {
     let raw;
     try { raw = JSON.parse(text); } catch (error) { return null; }
     if (!isObject(raw) || raw.app !== APP || raw.version !== 1 || !isObject(raw.state)) return null;
     return {
       savedAt: isCount(raw.savedAt) ? raw.savedAt : null,
-      cards: cleanCards(isObject(raw.state.drill) ? raw.state.drill.scales : null, scales),
+      decks: cleanDecks(isObject(raw.state.drill) ? savedDecks(raw.state.drill) : null, known),
       results: cleanResults(raw.state.results),
       piece: typeof raw.state.piece === 'string' ? raw.state.piece.slice(0, 200) : '',
       level: inRange(raw.state.level, 1, 8) ? raw.state.level : 1,
-      journal: cleanJournal(raw.journal, scales),
+      journal: cleanJournal(raw.journal, known),
     };
   }
 
-  const api = { empty, addAnswer, addExam, on, totals, streaks, forecast, trend, backup, readBackup, cleanJournal };
+  const api = { empty, addAnswer, addExam, on, totals, streaks, forecast, trend, savedDecks, backup, readBackup, cleanJournal };
   global.GP = Object.assign(global.GP || {}, { journal: api });
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

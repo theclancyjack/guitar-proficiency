@@ -1,7 +1,7 @@
 // The page: state, storage, and everything that touches the DOM.
 (function () {
   'use strict';
-  const { theory: T, exam: E, scheduler: S, journal: J, fretboard, progress, i18n } = window.GP;
+  const { theory: T, exam: E, drill: D, scheduler: S, journal: J, calls, guide, progress, i18n } = window.GP;
   const { el } = window.GP.dom;
 
   // ---------- small helpers ----------
@@ -15,7 +15,8 @@
     lang: 'en',
     view: 'drill',
     level: 1,
-    drill: { ask: 'both', neck: 'position', labels: 'degrees', scales: {}, bag: [], lastKey: null },
+    drill: { topic: 'all', ask: 'both', neck: 'position', labels: 'degrees', decks: {}, bag: [], lastKey: null },
+    guide: { root: 0, covered: false },
     exams: {}, // one unfinished exam per level
     piece: '',
     results: [],
@@ -24,13 +25,15 @@
   let storageWorks = true;
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
-    Object.assign(state, saved, { drill: { ...state.drill, ...saved.drill } });
+    Object.assign(state, saved, { drill: { ...state.drill, ...saved.drill, decks: J.savedDecks(saved.drill || {}) } });
+    delete state.drill.scales;
+    if (!i18n[state.lang]) state.lang = 'en';
     journal = savedJournal();
   } catch (error) {
     storageWorks = false;
   }
   function savedJournal() {
-    return J.cleanJournal(JSON.parse(localStorage.getItem(JOURNAL) || '{}'), progress.SCALES);
+    return J.cleanJournal(JSON.parse(localStorage.getItem(JOURNAL) || '{}'), D.DECKS);
   }
   function save({ log = false } = {}) {
     try {
@@ -45,24 +48,19 @@
   let t = i18n[state.lang];
 
   // ---------- drill ----------
-  let question = null; // { index, kind, form, mode, key, shown, startedAt, elapsed, ms }
-  const cards = () => (state.drill.scales[E.scaleOf(state.level)] ||= {});
+  let question = null; // { deck, index, key, variant, kind, item, mode or call, shown, startedAt, elapsed, ms }
+  const cardAt = ({ deck, index }) => (state.drill.decks[deck] || {})[index];
+  const cardsNow = () => D.cardsIn(state.level, state.drill.topic);
 
   function ask() {
-    const scale = E.scaleOf(state.level);
-    const last = question && question.mode.scale === scale ? question.index : -1;
-    const { index, kind } = S.next(cards(), 7, last, Date.now());
-    const drawn = S.nextKey(state.drill.bag, state.drill.lastKey);
-    state.drill.bag = drawn.bag;
-    state.drill.lastKey = drawn.key;
-    const form = state.drill.ask === 'both' ? (Math.random() < 0.5 ? 'name' : 'number') : state.drill.ask;
-    const mode = form === 'name' ? T.modeOnRoot(scale, index, drawn.key) : T.modeOfParent(scale, index, drawn.key);
-    question = { index, kind, form, mode, key: drawn.key, shown: false, startedAt: performance.now(), elapsed: 0 };
+    const { topic, decks, ask: askModes } = state.drill;
+    const drawn = D.next({ level: state.level, topic, decks, last: question, draws: state.drill, askModes, now: Date.now() });
+    question = { ...drawn, ...D.describe(drawn), shown: false, startedAt: performance.now(), elapsed: 0 };
     save();
     renderDrill();
   }
 
-  // The clock stops while the tab is hidden or the exam is open.
+  // The clock stops while the browser tab is hidden or another page is open.
   function pauseQuestion() {
     if (question && !question.shown && question.startedAt != null) {
       question.elapsed += performance.now() - question.startedAt;
@@ -85,12 +83,11 @@
 
   function rate(rating) {
     if (!question || !question.shown) return;
-    const deck = cards();
-    let card = deck[question.index];
+    const { deck, index, key, variant, ms } = question;
+    let card = cardAt(question);
     if (question.kind !== 'extra' || rating === S.AGAIN) card = S.review(card, rating, Date.now());
-    deck[question.index] = S.record(card, rating, question.ms);
-    const { index, key, form, ms, mode } = question;
-    J.addAnswer(journal, { at: Date.now(), scale: mode.scale, index, key, form, rating, ms });
+    (state.drill.decks[deck] ||= {})[index] = S.record(card, rating, ms);
+    J.addAnswer(journal, { at: Date.now(), deck, index, key, variant, rating, ms });
     save({ log: true });
     ask();
   }
@@ -102,53 +99,62 @@
     const days = ms / S.DAY;
     return inDays(days);
   }
-  const inDays = (days) => (days < 30 ? t.units.d(Math.round(days)) : t.units.mo((days / 30).toFixed(1)));
+  const inDays = (days) => (days < 30 ? t.units.d(Math.round(days)) : t.units.mo(t.num(days / 30, 1)));
   // Gaps of a day or more are counted in practice days, so tomorrow is one day away even late at night.
   function untilDue(card, now) {
     const days = S.dayNumber(card.due) - S.dayNumber(now);
     return card.days && days > 0 ? inDays(days) : duration(card.due - now);
   }
 
-  function neckFor(tones, options = {}) {
-    const text = (d) => (options.labels === 'notes' ? d.name : d.label);
-    const mark = (d) => ({ ...d, text: text(d), start: options.start === d.label });
-    const { from, to, dots } = options.position ? T.modePosition(tones) : { from: 0, to: T.LAST_FRET, dots: T.neckMap(tones) };
-    return fretboard.draw({ from, to, dots: dots.map(mark), label: t.neckLabel(tones.map((n) => n.name).join(' ')) });
+  // The words of a question, the lines of its answer, and the picture before and after.
+  function questionText() {
+    const { item, level, mode, byDegree, index, call } = question;
+    if (mode) {
+      const name = `${mode.root} ${mode.name}`;
+      const place = t.askDegree(index + 1, mode.parent, mode.scale);
+      return { title: t.drillTitle(mode.scale), main: byDegree ? place : name, answer: byDegree ? name : place, hint: byDegree ? t.hintDegree : t.hint };
+    }
+    const [main, more] = calls.words(t, call);
+    return { title: calls.topicName(t, item, level), main, more, hint: t.hint };
+  }
+
+  function questionAnswer(text) {
+    const { mode, call } = question;
+    const view = { position: state.drill.neck === 'position', labels: state.drill.labels };
+    if (!mode) return calls.answer(t, call, view);
+    return {
+      text: [
+        calls.line('fact', text.answer), calls.line('notes', calls.names(mode.tones)),
+        calls.line('detail formula', mode.formula), calls.line('detail', t.builds(mode.root + mode.chord)),
+      ],
+      figure: calls.neck(t, mode.tones, view),
+    };
   }
 
   function renderDrill() {
-    const { mode, index, form, kind, shown, ms } = question;
-    const { drill } = state;
-    const degree = index + 1;
+    const { kind, shown, ms, call } = question;
     const now = Date.now();
-    const deck = cards();
-    const due = Object.values(deck).filter((c) => c.reps && c.due <= now).length + (7 - Object.keys(deck).length);
+    const text = questionText();
+    const saved = cardsNow().map(cardAt);
+    const fresh = saved.filter((c) => S.stage(c) === 'new').length;
+    const due = saved.filter((c) => S.stage(c) !== 'new' && c.due <= now).length;
 
-    $('drill-title').textContent = t.drillTitle(mode.scale);
-    $('drill-status').textContent = t.drillStatus(kind, due, J.on(journal, today()).answers);
-    const asked = form === 'name' ? `${mode.root} ${mode.name}` : t.askDegree(degree, mode.parent, mode.scale);
-    $('prompt').textContent = asked;
+    $('topics').setAttribute('aria-label', t.topic);
+    $('topics').replaceChildren(...D.TOPICS.map((topic) => el('button', {
+      type: 'button', id: `topic-${topic}`, 'aria-pressed': String(topic === state.drill.topic), onclick: () => chooseTopic(topic),
+    }, calls.topicName(t, topic, state.level))));
+    $('drill-title').textContent = text.title;
+    $('drill-status').textContent = t.drillStatus(kind, due, fresh, J.on(journal, today()).answers);
+    $('prompt').className = `prompt${text.main.length > 24 ? ' prompt-long' : ''}`;
+    $('prompt').replaceChildren(text.main, ...(text.more ? [el('small', {}, text.more)] : []));
 
-    const answer = $('answer');
-    const position = drill.neck === 'position';
-    if (shown) {
-      const fact = form === 'name' ? t.isDegree(degree, mode.parent, mode.scale) : `${mode.root} ${mode.name}`;
-      answer.replaceChildren(
-        el('p', { class: 'fact' }, fact),
-        el('p', { class: 'notes' }, mode.tones.map((n) => n.name).join(' ')),
-        el('p', { class: 'detail' },
-          el('span', { class: 'formula' }, mode.formula)),
-        el('p', { class: 'detail' }, t.builds(mode.root + mode.chord)),
-        el('p', { class: 'detail' }, t.took(t.seconds((ms / 1000).toFixed(1)))),
-        el('p', { class: 'detail aside' }, t.otherFingering),
-      );
-      $('drill-neck').replaceChildren(neckFor(mode.tones, { position, labels: drill.labels }));
-    } else {
-      answer.replaceChildren(el('p', { class: 'detail' }, form === 'name' ? t.hintName : t.hintDegree));
-      $('drill-neck').replaceChildren(fretboard.draw({
-        from: position ? 1 : 0, to: position ? 5 : T.LAST_FRET, numbers: !position, label: t.emptyNeck,
-      }));
-    }
+    const position = state.drill.neck === 'position';
+    const { text: lines, figure } = shown ? questionAnswer(text) : { text: [calls.range(t, question.item, state.level), text.hint].filter(Boolean).map((words) => calls.line('detail', words)), figure: calls.blank(t, call, { position }) };
+    $('answer').replaceChildren(...lines, ...(shown ? [
+      calls.line('detail', t.took(t.seconds(t.num(ms / 1000, 1)))),
+      calls.line('detail aside', t.otherFingering),
+    ] : []));
+    $('drill-neck').replaceChildren(...(figure ? [figure] : []));
 
     $('ask').hidden = shown;
     $('ratings').hidden = !shown;
@@ -156,13 +162,22 @@
       $('ratings').replaceChildren(...t.ratings.map((name, i) => {
         const rating = i + 1;
         const fixed = kind === 'extra' && rating > S.AGAIN;
-        const wait = fixed ? t.unchanged : untilDue(S.review(deck[index], rating, now), now);
+        const wait = fixed ? t.unchanged : untilDue(S.review(cardAt(question), rating, now), now);
         return el('button', { type: 'button', class: rating === S.GOOD ? 'primary' : null, onclick: () => rate(rating) }, name, el('small', {}, wait));
       }));
     }
 
     renderTools();
     renderBoard();
+  }
+
+  function chooseTopic(topic) {
+    const left = $('topics').scrollLeft;
+    state.drill.topic = topic;
+    question = null;
+    ask();
+    $('topics').scrollLeft = left;
+    $('show').focus({ preventScroll: true }); // so that Space answers the question instead of choosing the topic again
   }
 
   function choice(name, key, options) {
@@ -173,7 +188,8 @@
         onclick() {
           state.drill[key] = value;
           save();
-          if (key === 'ask' && !question.shown && value !== 'both' && question.form !== value) ask();
+          const asked = question.mode && (question.byDegree ? 'number' : 'name');
+          if (key === 'ask' && !question.shown && asked && value !== 'both' && asked !== value) ask();
           else renderDrill();
           document.querySelector(`[data-choice="${key}-${value}"]`).focus();
         },
@@ -181,33 +197,65 @@
   }
 
   function renderTools() {
+    const { topic } = state.drill;
+    const modes = ['all', 'mainScale'].includes(topic);
+    // Cycles and the chromatic scale are answered without a neck, and chords always show the whole one.
+    const noNeck = (topic === 'triads' && state.level >= 5) || (topic === 'secondScale' && E.secondScales(state.level)[0] === 'chromatic');
+    const wholeNeck = topic === 'triads' || topic === 'chords';
     $('drill-tools').replaceChildren(
-      choice(t.ask, 'ask', [['both', t.askBoth], ['name', t.askName], ['number', t.askNumber]]),
-      choice(t.neck, 'neck', [['position', t.neckPosition], ['whole', t.neckWhole]]),
-      choice(t.labels, 'labels', [['degrees', t.labelDegrees], ['notes', t.labelNotes]]),
+      ...(modes ? [choice(t.ask, 'ask', [['both', t.askBoth], ['name', t.askName], ['number', t.askNumber]])] : []),
+      ...(noNeck || wholeNeck ? [] : [choice(t.neck, 'neck', [['position', t.neckPosition], ['whole', t.neckWhole]])]),
+      ...(noNeck ? [] : [choice(t.labels, 'labels', [['degrees', t.labelDegrees], ['notes', t.labelNotes]])]),
     );
   }
 
+  // One row for each card, or for each item when everything is mixed.
   function renderBoard() {
-    const deck = cards();
+    const all = state.drill.topic === 'all';
+    const heads = all ? [t.colTopic, t.colLearned, t.colAccuracy, t.colTime, t.colDue] : [t.colCard, t.colFormula, t.colAccuracy, t.colTime, t.colNext];
+    $('board').replaceChildren(
+      el('thead', {}, el('tr', {}, ...heads.map((h, i) => el('th', { scope: 'col', class: i === (all ? 2 : 1) ? 'wide' : null }, h)))),
+      el('tbody', {}, ...(all ? D.ITEMS.map(itemRow) : cardRows())));
+  }
+
+  const ratio = (cards) => {
+    const answers = cards.flatMap((c) => c.answers);
+    return t.accuracy(answers.filter((a) => a.ok).length, answers.length);
+  };
+  const usual = (ms) => t.seconds(t.num(ms / 1000, 1));
+
+  function itemRow(item) {
+    const saved = D.cardsIn(state.level, item).map(cardAt);
+    const known = saved.filter(Boolean);
+    const learned = known.filter((c) => c.days).length;
+    return el('tr', { 'aria-current': question.shown && question.item === item ? 'true' : null },
+      el('th', { scope: 'row' }, el('button', { type: 'button', class: 'plain', onclick: () => chooseTopic(item) }, calls.topicName(t, item, state.level))),
+      el('td', {}, t.accuracy(learned, saved.length)),
+      ...(known.length ? [
+        el('td', { class: 'wide' }, ratio(known)),
+        el('td', {}, usual(S.median(known.map(S.typicalTime)))),
+        el('td', {}, String(known.filter((c) => c.due <= Date.now()).length)),
+      ] : [el('td', { colspan: 3, class: 'none' }, t.notYet)]));
+  }
+
+  function cardRows() {
     const now = Date.now();
-    const slowest = S.slowest(deck, 7);
-    $('board').replaceChildren(...T.MODES[E.scaleOf(state.level)].map(([name], i) => {
-      const card = deck[i];
-      const row = el('tr', { 'aria-current': question.shown && question.index === i ? 'true' : null },
-        el('th', { scope: 'row' }, name),
-        el('td', { class: 'wide formula' }, T.modeFormula(E.scaleOf(state.level), i)));
-      if (!card) {
-        row.append(el('td', { colspan: 3, class: 'none' }, t.notYet));
-        return row;
+    const refs = cardsNow();
+    const slowest = S.slowest(refs.map(cardAt), refs.length);
+    return refs.map((ref, i) => {
+      const card = cardAt(ref);
+      const row = el('tr', { 'aria-current': question.shown && question.index === ref.index ? 'true' : null },
+        el('th', { scope: 'row' }, calls.cardName(t, ref.item, state.level, ref.index)),
+        el('td', { class: 'wide formula' }, calls.cardFormula(ref.item, state.level, ref.index)));
+      if (!card) row.append(el('td', { colspan: 3, class: 'none' }, t.notYet));
+      else {
+        row.append(
+          el('td', {}, ratio([card])),
+          el('td', {}, usual(S.typicalTime(card)), slowest === i ? el('span', { class: 'flag' }, ` ${t.slowest}`) : null),
+          el('td', {}, card.due <= now ? t.now : t.in(untilDue(card, now))));
       }
-      const time = t.seconds((S.typicalTime(card) / 1000).toFixed(1));
-      row.append(
-        el('td', {}, t.accuracy(card.answers.filter((a) => a.ok).length, card.answers.length)),
-        el('td', {}, time, slowest === i ? el('span', { class: 'flag' }, ` ${t.slowest}`) : null),
-        el('td', {}, card.due <= now ? t.now : t.in(untilDue(card, now))));
       return row;
-    }));
+    });
   }
 
   // Destructive buttons ask for a second press instead of opening a dialog.
@@ -223,129 +271,12 @@
   }
 
   // ---------- exam ----------
-  const TRIAD_SIGN = { major: '', minor: '−', diminished: '°', augmented: '+' };
-  const triadSymbol = ({ root, quality }) => root + TRIAD_SIGN[quality];
-  const stringSet = (strings) => strings.map((s) => 6 - s).join('-');
-
   function currentExam() {
     return (state.exams[state.level] ||= { ...E.createExam(state.level), scores: {}, elapsed: 0 });
   }
 
-  // The words on a call button: what is asked, then how to start.
-  function callText(call) {
-    const tones = call.formula && call.root ? T.spell(T.note(call.root), call.formula) : null;
-    switch (call.type) {
-      case 'scale': {
-        if (call.scale === 'chromatic' || T.SCALES[call.scale].split(' ').length !== 7) return [t.scaleCall(call.root, call.scale)];
-        const start = T.spell(T.note(call.root), T.SCALES[call.scale])[call.degree];
-        return [t.scaleCall(call.root, call.scale), t.fromDegree(start.label, start.name)];
-      }
-      case 'triad': return [`${call.root} ${t.qualities[call.quality]}`];
-      case 'spread': return [`${call.root} ${t.qualities[call.quality]}`, t.startsFrom(t.inversion[call.inversion])];
-      case 'stringSet': return [`${call.root} ${t.qualities[call.quality]}`, `${t.stringsCall(stringSet(call.strings))}${t.comma}${t.startsFrom(t.inversion[call.inversion])}`];
-      case 'cycle': return [t.cycleCall(call.interval), `${call.spread ? t.spread : t.close}${t.comma}${t.startsIn(t.inversion[call.inversion])}`];
-      case 'voiceLead': return [call.chords.map(triadSymbol).join('  '), `${call.spread ? t.spread : t.close}${t.comma}${t.startsIn(t.inversion[call.inversion])}`];
-      case 'triadArpeggio': {
-        const start = T.spell(T.note(call.root), T.TRIADS[call.quality])[call.tone];
-        return [`${call.root} ${t.qualities[call.quality]}`, t.fromDegree(start.label, start.name)];
-      }
-      case 'chord': return call.root ? [call.root + call.symbol] : [call.symbol, t.yourKey];
-      case 'chordArpeggio': return [call.root + call.symbol, t.fromDegree(tones[call.tone].label, tones[call.tone].name)];
-      case 'reading': return [t.exampleCall(call.example, call.book)];
-    }
-  }
-
-  const line = (className, text) => el('p', { class: className }, text);
-  const frame = (svg) => el('div', { class: 'neck-frame' }, svg);
-  const inOrder = (tones, start) => [...tones.slice(start), ...tones.slice(0, start), tones[start]].map((n) => n.name).join(' ');
-
-  function answerFor(call) {
-    switch (call.type) {
-      case 'scale': {
-        if (call.scale === 'chromatic') return chromaticAnswer(call);
-        const tones = T.spell(T.note(call.root), T.SCALES[call.scale]);
-        return tonesAnswer(tones, call.degree, T.SCALES[call.scale]);
-      }
-      case 'triadArpeggio':
-        return tonesAnswer(T.spell(T.note(call.root), T.TRIADS[call.quality]), call.tone, T.TRIADS[call.quality]);
-      case 'chordArpeggio':
-        return tonesAnswer(T.spell(T.note(call.root), call.formula), call.tone, call.formula);
-      case 'chord': {
-        const tones = T.spell(T.note(call.root || 'C'), call.formula);
-        return [
-          call.root ? null : line('detail', t.fromC),
-          line('notes', tones.map((n) => n.name).join(' ')), line('detail formula', call.formula),
-          tones.length > 4 ? line('detail', t.dropTones) : null,
-          frame(neckFor(tones)),
-        ];
-      }
-      case 'triad': case 'spread': return inversionsAnswer(call);
-      case 'stringSet': return stringSetAnswer(call);
-      case 'cycle':
-        return pathAnswer(T.voiceLead(T.cycle(call.root, call.scale, call.interval), call));
-      case 'voiceLead':
-        return pathAnswer(T.voiceLead(call.chords.map((c) => ({ root: T.note(c.root), quality: c.quality })), call));
-    }
-  }
-
-  function tonesAnswer(tones, start, formula) {
-    return [
-      line('notes', inOrder(tones, start)), line('detail formula', formula),
-      frame(neckFor(tones, { start: tones[start].label })),
-      line('detail', t.ringed),
-    ];
-  }
-
-  function chromaticAnswer(call) {
-    const root = T.pitchClass(T.note(call.root));
-    const run = (names) => [...names.slice(root), ...names.slice(0, root), names[root]].join(' ');
-    const sharp = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-    const flat = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-    return [
-      line('detail', t.ascending), line('notes', run(sharp)),
-      line('detail', t.descending), line('notes', run(flat).split(' ').reverse().join(' ')),
-    ];
-  }
-
-  // Each inversion spelled low to high, beginning with the one called.
-  function inversionsAnswer(call) {
-    const tones = T.spell(T.note(call.root), T.TRIADS[call.quality]);
-    const voicings = [0, 1, 2].map((i) => {
-      const at = (call.inversion + i) % 3;
-      const [a, b, c] = [tones[at], tones[(at + 1) % 3], tones[(at + 2) % 3]];
-      return el('p', {}, el('strong', {}, (call.type === 'spread' ? [a, c, b] : [a, b, c]).map((n) => n.name).join(' ')), el('span', {}, t.inversion[at]));
-    });
-    return [line('detail', t.lowToHigh), el('div', { class: 'voicings' }, ...voicings), frame(neckFor(tones))];
-  }
-
-  function stringSetAnswer(call) {
-    const voicings = T.closeTriads(T.note(call.root), call.quality, call.strings, call.inversion);
-    const shapes = voicings.map((v) => v.frets.map((fret, i) => ({
-      string: v.strings[i], fret, text: v.voices[i].label, root: v.voices[i].label === '1',
-    })));
-    const frets = voicings.flatMap((v) => v.frets);
-    return [
-      line('detail', t.lowToHigh),
-      el('div', { class: 'voicings' }, ...voicings.map((v) => el('p', {},
-        el('strong', {}, v.voices.map((n) => n.name).join(' ')),
-        el('span', {}, t.inversion[v.inversion]), el('span', {}, t.fretsOn(v.frets.join('-')))))),
-      frame(fretboard.draw({
-        from: Math.min(...frets), to: Math.max(...frets), dots: shapes.flat(), shapes,
-        label: t.neckLabel(voicings.map((v) => v.voices.map((n) => n.name).join(' ')).join(', ')),
-      })),
-    ];
-  }
-
-  function pathAnswer(path) {
-    return [
-      el('ol', { class: 'path' }, ...path.map((chord) => el('li', {},
-        el('b', {}, triadSymbol(chord)), ...chord.voices.slice().reverse().map((n) => el('span', {}, n.name))))),
-      line('detail', t.oneWay),
-    ];
-  }
-
   function callItem(call) {
-    const [main, more] = callText(call);
+    const [main, more] = calls.words(t, call);
     const words = [el('span', {}, main), more ? el('span', { class: 'more' }, more) : null];
     if (call.type === 'reading') return el('li', { class: 'call call-static' }, ...words);
     const answer = el('div', { class: 'call-answer', hidden: true });
@@ -354,7 +285,10 @@
       onclick() {
         const open = button.getAttribute('aria-expanded') === 'false';
         button.setAttribute('aria-expanded', String(open));
-        if (open && !answer.childNodes.length) answer.append(...answerFor(call).filter(Boolean));
+        if (open && !answer.childNodes.length) {
+          const { text, figure } = calls.answer(t, call);
+          answer.append(...text, ...(figure ? [el('div', { class: 'neck-frame' }, figure)] : []));
+        }
         answer.hidden = !open;
       },
     }, ...words);
@@ -363,15 +297,15 @@
 
   function renderItem(item) {
     const exam = currentExam();
-    const calls = exam.calls[item.id];
+    const drawn = exam.calls[item.id];
     const name = t.items[item.id];
-    const list = el('ul', { class: 'calls' }, ...calls.map(callItem));
+    const list = el('ul', { class: 'calls' }, ...drawn.map(callItem));
     const node = el('article', { class: 'item', id: `item-${item.id}` },
       el('div', {},
         el('h3', {}, name),
-        line('task', t.task(item.id, state.level, calls[0])),
-        t.tempo[item.id] ? line('task', t.tempo[item.id]) : null,
-        calls.length ? el('button', {
+        calls.line('task', calls.task(t, item.id, state.level)),
+        calls.tempo(t, item.id) ? calls.line('task', calls.tempo(t, item.id)) : null,
+        drawn.length ? el('button', {
           type: 'button', class: 'plain redraw',
           onclick() {
             exam.calls[item.id] = E.newCalls(state.level, item.id);
@@ -413,7 +347,6 @@
     }));
     renderTotal();
     renderClock();
-    renderChordList();
     renderResults();
   }
 
@@ -443,20 +376,10 @@
   }
   setInterval(() => { if (runningSince != null) renderClock(); }, 500);
 
-  // ---------- reference and results ----------
-  function renderChordList() {
-    const list = E.listOf(state.level);
-    $('chord-list-title').textContent = t.chordList(list);
-    $('chord-list-body').replaceChildren(el('table', {}, el('tbody', {}, ...T.CHORDS[list].map(([symbol, formula], i) => el('tr', {},
-      el('th', { scope: 'row' }, `C${symbol}`),
-      el('td', {}, T.spell(T.note('C'), formula).map((n) => n.name).join(' ')),
-      el('td', { class: 'formula' }, formula),
-      el('td', { class: 'none' }, i < T.ARPEGGIO_COUNT[list] ? t.alsoArpeggio : ''))))));
-  }
-
+  // ---------- results ----------
   function renderResults() {
     if (!state.results.length) {
-      $('results').replaceChildren(line('none', t.noResults));
+      $('results').replaceChildren(calls.line('none', t.noResults));
       return;
     }
     const date = new Intl.DateTimeFormat(t.locale, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -472,26 +395,24 @@
   }
 
   // ---------- navigation ----------
-  // Addresses look like #drill-3, #exam-3 and #progress; #level-3 opens that exam too.
+  // Addresses look like #drill-3; #level-3 opens that exam too.
+  const VIEWS = ['drill', 'guide', 'exam', 'progress'];
   function readAddress() {
-    const match = location.hash.match(/^#(drill|exam|level|progress)(?:-([1-8]))?$/);
+    const match = location.hash.match(/^#(drill|guide|exam|level|progress)(?:-([1-8]))?$/);
     if (!match) return;
     state.view = match[1] === 'level' ? 'exam' : match[1];
     if (match[2]) state.level = Number(match[2]);
   }
-
-  const VIEWS = ['drill', 'exam', 'progress'];
-  const addressOf = (view, level) => (view === 'progress' ? '#progress' : `#${view}-${level}`);
+  const addressOf = (view, level) => `#${view}-${level}`;
 
   function go(view, level) {
     stopClock();
     pauseQuestion();
-    const newScale = E.scaleOf(level) !== E.scaleOf(state.level);
+    if (level !== state.level) question = null;
     state.view = view;
     state.level = level;
     const address = addressOf(view, level);
     if (location.hash !== address) history.replaceState(null, '', address);
-    if (newScale) question = null;
     save();
     render();
   }
@@ -500,7 +421,10 @@
   function render() {
     document.documentElement.lang = t.lang;
     for (const node of document.querySelectorAll('[data-t]')) node.textContent = t[node.dataset.t];
-    $('language').lang = i18n[state.lang === 'zh' ? 'en' : 'zh'].lang;
+    $('languages').setAttribute('aria-label', t.language);
+    $('languages').replaceChildren(...Object.values(i18n).map(({ lang, name }) => el('button', {
+      type: 'button', class: 'plain', id: `language-${lang}`, lang, 'aria-pressed': String(lang === state.lang), onclick: () => speak(lang),
+    }, name)));
     $('levels').replaceChildren(...E.LEVELS.map((level) => el('button', {
       type: 'button', id: `level-button-${level}`, 'aria-pressed': String(level === state.level),
       onclick() { go(state.view, level); $(`level-button-${level}`).focus(); },
@@ -513,25 +437,55 @@
       $(`${view}-view`).hidden = view !== state.view; // not the bare name, or the address would scroll the page to it
     }
     $('drill-board').hidden = state.view !== 'drill';
-    document.querySelector('.levels').hidden = state.view === 'progress';
     calmReset();
     $('how').replaceChildren(...t.how.map((text) => el('li', {}, text)));
     if (state.view === 'drill') {
       if (question) { resumeQuestion(); renderDrill(); } else ask();
-    } else if (state.view === 'exam') renderExam();
-    else renderProgress();
+    } else ({ guide: renderGuide, exam: renderExam, progress: renderProgress })[state.view]();
+  }
+
+  function speak(lang) {
+    const left = $('languages').scrollLeft;
+    state.lang = lang;
+    t = i18n[lang];
+    save();
+    render();
+    $('languages').scrollLeft = left;
+    $(`language-${lang}`).focus();
+  }
+
+  const embedded = window.self !== window.top; // a page inside another one may not print or save files
+  function renderGuide() {
+    // Levels 1 to 4 use seven of the twelve roots.
+    const root = E.keysOf(state.level).includes(state.guide.root) ? state.guide.root : 0;
+    guide.render($('guide-view'), {
+      t, level: state.level, root, covered: state.guide.covered,
+      print: embedded ? null : () => window.print(),
+      choose(change, id) {
+        Object.assign(state.guide, change);
+        save();
+        renderGuide();
+        $(id).focus();
+      },
+      startDrill(topic) {
+        state.drill.topic = topic;
+        question = null;
+        go('drill', state.level);
+        window.scrollTo(0, 0);
+      },
+    });
   }
 
   function renderProgress(notice) {
     progress.render($('progress-view'), {
       t, state, journal, notice, clockText, confirmTwice,
-      embedded: window.self !== window.top,
+      embedded,
       startDrill: () => go('drill', state.level),
       restore(saved) {
         const { level, piece, results } = saved;
         journal = saved.journal;
         Object.assign(state, { level, piece, results, exams: {} });
-        state.drill.scales = saved.cards;
+        state.drill.decks = saved.decks;
         question = null;
         save({ log: true });
         renderProgress(t.restored);
@@ -540,7 +494,7 @@
       erase() {
         journal = J.empty();
         Object.assign(state, { piece: '', results: [], exams: {} });
-        state.drill.scales = {};
+        state.drill.decks = {};
         question = null;
         save({ log: true });
         renderProgress(t.erased);
@@ -552,15 +506,9 @@
   $('show').addEventListener('click', showAnswer);
   $('skip').addEventListener('click', ask);
   calmReset = confirmTwice($('reset-drill'), () => t.resetDrill, () => {
-    state.drill.scales[E.scaleOf(state.level)] = {};
+    for (const { deck, index } of cardsNow()) if (state.drill.decks[deck]) delete state.drill.decks[deck][index];
     question = null;
     ask();
-  });
-  $('language').addEventListener('click', () => {
-    state.lang = state.lang === 'zh' ? 'en' : 'zh';
-    t = i18n[state.lang];
-    save();
-    render();
   });
   for (const view of VIEWS) {
     $(`tab-${view}`).addEventListener('click', (event) => { event.preventDefault(); go(view, state.level); });
@@ -587,14 +535,14 @@
     $('save-result').disabled = true;
     $('save-note').textContent = t.saved;
   });
-  if (window.self === window.top) {
+  if (!embedded) {
     $('print').hidden = false;
     $('print').addEventListener('click', () => window.print());
   }
   // With the page open in two tabs, each picks up what the other saved instead of overwriting it.
   window.addEventListener('storage', () => {
     const { drill, results } = JSON.parse(localStorage.getItem(STORE) || '{}');
-    state.drill.scales = drill ? drill.scales : {};
+    state.drill.decks = J.savedDecks(drill || {});
     state.results = results || [];
     journal = savedJournal();
     if (state.view === 'progress') renderProgress();

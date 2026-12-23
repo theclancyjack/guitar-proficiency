@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 const S = require('../js/scheduler.js');
 const J = require('../js/journal.js');
 
-const SCALES = ['major', 'melodicMinor', 'harmonicMinor', 'harmonicMajor'];
+const { DECKS } = require('../js/drill.js');
+
 const TODAY = 20800;
 const noon = (day) => S.dayStart(day) + 8 * 3600e3;
-const answer = (day, more = {}) => ({ at: noon(day), scale: 'major', index: 1, key: 2, form: 'name', rating: S.GOOD, ms: 4000, ...more });
+const answer = (day, more = {}) => ({ at: noon(day), deck: 'major', index: 1, key: 2, variant: 0, rating: S.GOOD, ms: 4000, ...more });
 const card = (days, wait, more = {}) => ({ ease: 2.5, days, step: 3, due: S.dayStart(TODAY + wait), reps: 5, lapses: 0, answers: [{ ok: true, ms: 1000 }], ...more });
 
 test('a day adds up answers, remembered ones, time and exams', () => {
@@ -58,21 +59,31 @@ test('old single answers drop off but the daily totals stay', () => {
 test('a backup comes back the way it was saved', () => {
   const journal = J.empty();
   J.addAnswer(journal, answer(TODAY));
+  J.addAnswer(journal, answer(TODAY, { deck: 'triads-2', index: 3, variant: 11 }));
   const results = [{ at: 5, level: 3, score: 82.5, elapsed: 60000 }];
-  const state = { level: 3, piece: 'A tune', results, drill: { scales: { major: { 1: card(3, 3) } } } };
-  const back = J.readBackup(J.backup(state, journal, 99), SCALES);
-  assert.deepEqual(back, { savedAt: 99, cards: state.drill.scales, results, piece: 'A tune', level: 3, journal });
+  const state = { level: 3, piece: 'A tune', results, drill: { decks: { major: { 1: card(3, 3) }, 'chords-1': { 13: card(9, 4) } } } };
+  const back = J.readBackup(J.backup(state, journal, 99), DECKS);
+  assert.deepEqual(back, { savedAt: 99, decks: state.drill.decks, results, piece: 'A tune', level: 3, journal });
 });
 
 test('damaged or foreign files never get through', () => {
-  for (const text of ['', 'not json', 'null', '[]', '{}', '{"app":"other","version":1,"state":{}}']) assert.equal(J.readBackup(text, SCALES), null);
+  for (const text of ['', 'not json', 'null', '[]', '{}', '{"app":"other","version":1,"state":{}}']) assert.equal(J.readBackup(text, DECKS), null);
   const messy = JSON.stringify({
     app: 'guitar-proficiency', version: 1, savedAt: 'x',
     state: { level: 99, piece: 7, results: [{ at: 1, level: 3, score: 900, elapsed: 0 }, null], drill: { scales: { major: { 1: { ease: 'x', answers: [] }, 9: card(1, 1) }, other: {} } } },
-    journal: { days: { 20800: [1, 1, 'x', 0], bad: [1, 1, 1, 1], 20801: [2, 1, 5, 0] }, log: [[1, 'other', 0, 0, 0, 3, 5], [1, 'major', 7, 0, 0, 3, 5], [1, 'major', 6, 11, 1, 4, 5]] },
+    journal: { days: { 20800: [1, 1, 'x', 0], bad: [1, 1, 1, 1], 20801: [2, 1, 5, 0] }, log: [[1, 'other', 0, 0, 0, 3, 5], [1, 'major', 7, 0, 0, 3, 5], [1, 'major', 0, 0, 2, 3, 5], [1, 'chords-1', 14, 0, 0, 3, 5], [1, ['major'], 0, 0, 0, 3, 5], [1, 'toString', 0, 0, 0, 3, 5], [1, 'major', 6, 11, 1, 4, 5]] },
   });
-  assert.deepEqual(J.readBackup(messy, SCALES), {
-    savedAt: null, cards: { major: {} }, results: [], piece: '', level: 1,
+  assert.deepEqual(J.readBackup(messy, DECKS), {
+    savedAt: null, decks: { major: {} }, results: [], piece: '', level: 1,
     journal: { days: { 20801: [2, 1, 5, 0] }, log: [[1, 'major', 6, 11, 1, 4, 5]] },
   });
+});
+
+test('progress saved while the drill covered only modes still opens', () => {
+  const scales = { major: { 1: card(3, 3) } };
+  assert.deepEqual(J.savedDecks({ scales }), scales);
+  const old = JSON.stringify({ app: 'guitar-proficiency', version: 1, savedAt: 9, state: { drill: { scales } }, journal: { days: { 20800: [1, 1, 4000, 0] }, log: [[1, 'major', 1, 2, 1, 3, 4000]] } });
+  const back = J.readBackup(old, DECKS);
+  assert.deepEqual(back.decks, scales);
+  assert.equal(back.journal.log.length, 1);
 });
