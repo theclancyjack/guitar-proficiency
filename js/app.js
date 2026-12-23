@@ -1,44 +1,41 @@
 // The page: state, storage, and everything that touches the DOM.
 (function () {
   'use strict';
-  const { theory: T, exam: E, scheduler: S, fretboard, i18n } = window.GP;
+  const { theory: T, exam: E, scheduler: S, journal: J, fretboard, progress, i18n } = window.GP;
+  const { el } = window.GP.dom;
 
   // ---------- small helpers ----------
   const $ = (id) => document.getElementById(id);
-  function el(tag, props = {}, ...children) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(props)) {
-      if (value == null || value === false) continue;
-      if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-      else if (key === 'class') node.className = value;
-      else node.setAttribute(key, value === true ? '' : value);
-    }
-    node.append(...children.filter((c) => c != null));
-    return node;
-  }
-  const today = () => new Date().toLocaleDateString('en-CA');
+  const today = () => S.dayNumber(Date.now());
 
   // ---------- saved state ----------
   const STORE = 'guitar-proficiency-v1';
+  const JOURNAL = 'guitar-proficiency-journal-v1'; // apart from the rest, since it keeps growing
   const state = {
     lang: 'en',
     view: 'drill',
-    level: 3,
-    drill: { ask: 'both', neck: 'position', labels: 'degrees', scales: {}, bag: [], lastKey: null, day: '', count: 0 },
+    level: 1,
+    drill: { ask: 'both', neck: 'position', labels: 'degrees', scales: {}, bag: [], lastKey: null },
     exams: {}, // one unfinished exam per level
     piece: '',
     results: [],
   };
+  let journal = J.empty();
   let storageWorks = true;
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
     Object.assign(state, saved, { drill: { ...state.drill, ...saved.drill } });
+    journal = savedJournal();
   } catch (error) {
     storageWorks = false;
   }
-  function save() {
+  function savedJournal() {
+    return J.cleanJournal(JSON.parse(localStorage.getItem(JOURNAL) || '{}'), progress.SCALES);
+  }
+  function save({ log = false } = {}) {
     try {
       localStorage.setItem(STORE, JSON.stringify(state));
+      if (log) localStorage.setItem(JOURNAL, JSON.stringify(journal));
     } catch (error) {
       storageWorks = false;
     }
@@ -48,7 +45,7 @@
   let t = i18n[state.lang];
 
   // ---------- drill ----------
-  let question = null; // { index, kind, form, mode, shown, startedAt, elapsed, ms }
+  let question = null; // { index, kind, form, mode, key, shown, startedAt, elapsed, ms }
   const cards = () => (state.drill.scales[E.scaleOf(state.level)] ||= {});
 
   function ask() {
@@ -60,7 +57,7 @@
     state.drill.lastKey = drawn.key;
     const form = state.drill.ask === 'both' ? (Math.random() < 0.5 ? 'name' : 'number') : state.drill.ask;
     const mode = form === 'name' ? T.modeOnRoot(scale, index, drawn.key) : T.modeOfParent(scale, index, drawn.key);
-    question = { index, kind, form, mode, shown: false, startedAt: performance.now(), elapsed: 0 };
+    question = { index, kind, form, mode, key: drawn.key, shown: false, startedAt: performance.now(), elapsed: 0 };
     save();
     renderDrill();
   }
@@ -92,8 +89,9 @@
     let card = deck[question.index];
     if (question.kind !== 'extra' || rating === S.AGAIN) card = S.review(card, rating, Date.now());
     deck[question.index] = S.record(card, rating, question.ms);
-    if (state.drill.day !== today()) Object.assign(state.drill, { day: today(), count: 0 });
-    state.drill.count++;
+    const { index, key, form, ms, mode } = question;
+    J.addAnswer(journal, { at: Date.now(), scale: mode.scale, index, key, form, rating, ms });
+    save({ log: true });
     ask();
   }
 
@@ -102,7 +100,13 @@
     if (minutes < 60) return t.units.m(Math.max(1, Math.round(minutes)));
     if (minutes < 60 * 24) return t.units.h(Math.round(minutes / 60));
     const days = ms / S.DAY;
-    return days < 30 ? t.units.d(Math.round(days)) : t.units.mo((days / 30).toFixed(1));
+    return inDays(days);
+  }
+  const inDays = (days) => (days < 30 ? t.units.d(Math.round(days)) : t.units.mo((days / 30).toFixed(1)));
+  // Gaps of a day or more are counted in practice days, so tomorrow is one day away even late at night.
+  function untilDue(card, now) {
+    const days = S.dayNumber(card.due) - S.dayNumber(now);
+    return card.days && days > 0 ? inDays(days) : duration(card.due - now);
   }
 
   function neckFor(tones, options = {}) {
@@ -121,7 +125,7 @@
     const due = Object.values(deck).filter((c) => c.reps && c.due <= now).length + (7 - Object.keys(deck).length);
 
     $('drill-title').textContent = t.drillTitle(mode.scale);
-    $('drill-status').textContent = t.drillStatus(kind, due, drill.day === today() ? drill.count : 0);
+    $('drill-status').textContent = t.drillStatus(kind, due, J.on(journal, today()).answers);
     const asked = form === 'name' ? `${mode.root} ${mode.name}` : t.askDegree(degree, mode.parent, mode.scale);
     $('prompt').textContent = asked;
 
@@ -152,7 +156,7 @@
       $('ratings').replaceChildren(...t.ratings.map((name, i) => {
         const rating = i + 1;
         const fixed = kind === 'extra' && rating > S.AGAIN;
-        const wait = fixed ? t.unchanged : duration(S.review(deck[index], rating, now).due - now);
+        const wait = fixed ? t.unchanged : untilDue(S.review(deck[index], rating, now), now);
         return el('button', { type: 'button', class: rating === S.GOOD ? 'primary' : null, onclick: () => rate(rating) }, name, el('small', {}, wait));
       }));
     }
@@ -201,7 +205,7 @@
       row.append(
         el('td', {}, t.accuracy(card.answers.filter((a) => a.ok).length, card.answers.length)),
         el('td', {}, time, slowest === i ? el('span', { class: 'flag' }, ` ${t.slowest}`) : null),
-        el('td', {}, card.due <= now ? t.now : t.in(duration(card.due - now))));
+        el('td', {}, card.due <= now ? t.now : t.in(untilDue(card, now))));
       return row;
     }));
   }
@@ -455,7 +459,7 @@
       $('results').replaceChildren(line('none', t.noResults));
       return;
     }
-    const date = new Intl.DateTimeFormat(state.lang === 'zh' ? 'zh-TW' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const date = new Intl.DateTimeFormat(t.locale, { month: 'short', day: 'numeric', year: 'numeric' });
     const clear = el('button', { type: 'button', class: 'plain', id: 'clear-results' }, t.clearResults);
     $('results').replaceChildren(
       el('table', {},
@@ -468,13 +472,16 @@
   }
 
   // ---------- navigation ----------
-  // Addresses look like #drill-3 and #exam-3; #level-3 opens that exam too.
+  // Addresses look like #drill-3, #exam-3 and #progress; #level-3 opens that exam too.
   function readAddress() {
-    const match = location.hash.match(/^#(drill|exam|level)(?:-([1-8]))?$/);
+    const match = location.hash.match(/^#(drill|exam|level|progress)(?:-([1-8]))?$/);
     if (!match) return;
-    state.view = match[1] === 'drill' ? 'drill' : 'exam';
+    state.view = match[1] === 'level' ? 'exam' : match[1];
     if (match[2]) state.level = Number(match[2]);
   }
+
+  const VIEWS = ['drill', 'exam', 'progress'];
+  const addressOf = (view, level) => (view === 'progress' ? '#progress' : `#${view}-${level}`);
 
   function go(view, level) {
     stopClock();
@@ -482,7 +489,7 @@
     const newScale = E.scaleOf(level) !== E.scaleOf(state.level);
     state.view = view;
     state.level = level;
-    const address = `#${view}-${level}`;
+    const address = addressOf(view, level);
     if (location.hash !== address) history.replaceState(null, '', address);
     if (newScale) question = null;
     save();
@@ -498,19 +505,47 @@
       type: 'button', id: `level-button-${level}`, 'aria-pressed': String(level === state.level),
       onclick() { go(state.view, level); $(`level-button-${level}`).focus(); },
     }, String(level))));
-    for (const view of ['drill', 'exam']) {
+    for (const view of VIEWS) {
       const tab = $(`tab-${view}`);
-      tab.href = `#${view}-${state.level}`;
+      tab.href = addressOf(view, state.level);
       if (view === state.view) tab.setAttribute('aria-current', 'page');
       else tab.removeAttribute('aria-current');
-      $(view).hidden = view !== state.view;
+      $(`${view}-view`).hidden = view !== state.view; // not the bare name, or the address would scroll the page to it
     }
     $('drill-board').hidden = state.view !== 'drill';
+    document.querySelector('.levels').hidden = state.view === 'progress';
     calmReset();
     $('how').replaceChildren(...t.how.map((text) => el('li', {}, text)));
     if (state.view === 'drill') {
       if (question) { resumeQuestion(); renderDrill(); } else ask();
-    } else renderExam();
+    } else if (state.view === 'exam') renderExam();
+    else renderProgress();
+  }
+
+  function renderProgress(notice) {
+    progress.render($('progress-view'), {
+      t, state, journal, notice, clockText, confirmTwice,
+      embedded: window.self !== window.top,
+      startDrill: () => go('drill', state.level),
+      restore(saved) {
+        const { level, piece, results } = saved;
+        journal = saved.journal;
+        Object.assign(state, { level, piece, results, exams: {} });
+        state.drill.scales = saved.cards;
+        question = null;
+        save({ log: true });
+        renderProgress(t.restored);
+        $('your-data').scrollIntoView();
+      },
+      erase() {
+        journal = J.empty();
+        Object.assign(state, { piece: '', results: [], exams: {} });
+        state.drill.scales = {};
+        question = null;
+        save({ log: true });
+        renderProgress(t.erased);
+      },
+    });
   }
 
   // ---------- events ----------
@@ -527,7 +562,7 @@
     save();
     render();
   });
-  for (const view of ['drill', 'exam']) {
+  for (const view of VIEWS) {
     $(`tab-${view}`).addEventListener('click', (event) => { event.preventDefault(); go(view, state.level); });
   }
   $('timer').addEventListener('click', () => {
@@ -545,7 +580,8 @@
   $('save-result').addEventListener('click', () => {
     stopClock();
     state.results.push({ at: Date.now(), level: state.level, score: totalScore(), elapsed: currentExam().elapsed });
-    save();
+    J.addExam(journal, Date.now());
+    save({ log: true });
     renderClock();
     renderResults();
     $('save-result').disabled = true;
@@ -555,6 +591,14 @@
     $('print').hidden = false;
     $('print').addEventListener('click', () => window.print());
   }
+  // With the page open in two tabs, each picks up what the other saved instead of overwriting it.
+  window.addEventListener('storage', () => {
+    const { drill, results } = JSON.parse(localStorage.getItem(STORE) || '{}');
+    state.drill.scales = drill ? drill.scales : {};
+    state.results = results || [];
+    journal = savedJournal();
+    if (state.view === 'progress') renderProgress();
+  });
   window.addEventListener('hashchange', () => {
     const before = [state.view, state.level].join();
     const { view, level } = state;

@@ -4,7 +4,7 @@
 
 Works in your browser, on a computer or a phone. Nothing to install and no account.
 
-Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time. It opens in English, with a button for Traditional Chinese, and follows your light or dark setting.
+Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time. Your streak, history and reviews are kept in your own browser. It opens in English, with a button for Traditional Chinese, and follows your light or dark setting.
 
 [![The mode drill showing an answer on the fretboard](docs/drill.png)](https://theclancyjack.github.io/guitar-proficiency/#drill-3)
 
@@ -33,6 +33,16 @@ The table underneath shows accuracy, typical answer time and next review for eac
 
 Every item draws its own calls. Play one, then open it to check the notes and see every place they fall on the neck. Score yourself out of 100, run the timer if you want pressure, and save the result to compare with the next one. You can redraw a single item or the whole exam, and print it for someone else to call.
 
+**Progress**
+
+[![The progress page with a practice calendar and a map of all 28 modes](docs/progress.png)](https://theclancyjack.github.io/guitar-proficiency/#progress)
+
+*Sample data.*
+
+If you have used Anki, this will look familiar: your streak, a calendar of the past year, how firmly each of the 28 modes has stuck, what is due in the next two weeks, how fast you answer, and every question you were asked. A practice day runs until 4 am, so a late session still counts for the same day.
+
+Everyone gets their own record, because it lives in the browser you practice in. To keep it safe or move it to another device, use **Download backup** and **Restore backup** at the bottom of the page.
+
 ## Where the content comes from
 
 - What each level covers, including keys, octaves and minimum tempos, follows a guitar department level sheet dated September 17, 2003. Requirements change, so check the current ones before you test.
@@ -45,7 +55,7 @@ This is an unofficial study tool. It is not affiliated with or endorsed by Berkl
 
 ## Privacy
 
-Progress is kept in your browser's local storage. The page makes no network requests beyond its own files.
+Progress is kept in your browser's local storage and is never sent anywhere. The page makes no network requests beyond its own files. Clearing your site data erases your progress, and Safari may erase it after seven days without a visit, so download a backup if you want to keep it.
 
 ## Credits
 

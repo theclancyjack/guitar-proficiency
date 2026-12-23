@@ -10,8 +10,28 @@ test('three Goods graduate a new card to tomorrow', () => {
   c = S.review(c, S.GOOD, NOW);
   assert.equal(c.due - NOW, 10 * S.MINUTE);
   c = S.review(c, S.GOOD, NOW);
-  assert.equal(c.due - NOW, S.DAY);
+  assert.equal(c.due, S.dayStart(S.dayNumber(NOW) + 1));
   assert.ok(S.review(c, S.GOOD, NOW).days > c.days);
+});
+
+test('a practice day runs from 4 am to 4 am', () => {
+  const at = (...when) => new Date(2026, 11, ...when).getTime();
+  const evening = S.dayNumber(at(22, 21, 0));
+  assert.equal(S.dayNumber(at(23, 3, 59)), evening);
+  assert.equal(S.dayNumber(at(23, 4, 0)), evening + 1);
+  assert.equal(S.dayStart(evening + 1), at(23, 4));
+  // Learned late at night, due from the next morning.
+  const learned = [1, 2, 3].reduce((c) => S.review(c, S.GOOD, at(22, 23, 30)), null);
+  assert.equal(learned.due, at(23, 4));
+});
+
+test('days stay whole when the clocks change', () => {
+  for (let day = 20000; day < 21000; day++) assert.equal(S.dayNumber(S.dayStart(day)), day);
+});
+
+test('stages follow the gap between reviews', () => {
+  const card = (days) => ({ ease: 2.5, days, step: 3, due: 0, reps: 5, lapses: 0, answers: [] });
+  assert.deepEqual([null, card(0), card(20), card(21)].map(S.stage), ['new', 'learning', 'young', 'mature']);
 });
 
 test('Again sends a known card back to one minute and counts a lapse', () => {

@@ -10,6 +10,21 @@
   const HISTORY = 20; // answers kept per card, for accuracy and speed
   const AGAIN = 1, HARD = 2, GOOD = 3, EASY = 4;
 
+  // A practice day runs from 4 am to 4 am, so a session past midnight still counts as tonight.
+  // Days are whole numbers that go up by one, which keeps streaks and forecasts simple.
+  const ROLLOVER = 4;
+  function dayNumber(at) {
+    const d = new Date(at);
+    d.setHours(d.getHours() - ROLLOVER);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+  }
+  function dayStart(day) {
+    const d = new Date(day * DAY);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), ROLLOVER).getTime();
+  }
+  // Reviews measured in days open at the start of that day, not at the hour of the last answer.
+  const daysFrom = (now, days) => dayStart(dayNumber(now) + Math.round(days));
+
   const newCard = () => ({ ease: 2.5, days: 0, step: 0, due: 0, reps: 0, lapses: 0, answers: [] });
 
   // Returns the card after a rating. Three Goods, each in a different key, move it to tomorrow.
@@ -24,12 +39,12 @@
       c.step += { [HARD]: 0, [GOOD]: 1, [EASY]: 2 }[rating];
       if (c.step <= LEARNING.length) return { ...c, due: now + (c.step ? LEARNING[c.step - 1] : HARD_FIRST) };
       c.days = rating === EASY ? 2 : 1;
-      return { ...c, due: now + c.days * DAY };
+      return { ...c, due: daysFrom(now, c.days) };
     }
     const growth = { [HARD]: 1.2, [GOOD]: c.ease, [EASY]: c.ease * 1.3 }[rating];
     c.days = Math.max(c.days * growth, c.days + 1);
     c.ease = Math.max(1.3, c.ease + { [HARD]: -0.15, [GOOD]: 0, [EASY]: 0.15 }[rating]);
-    return { ...c, due: now + c.days * DAY };
+    return { ...c, due: daysFrom(now, c.days) };
   }
 
   // Every answer counts toward accuracy and speed, scheduled or not.
@@ -61,18 +76,28 @@
     return ids[ids.length - 1];
   }
 
+  // How well a mode sticks, named as in Anki: a gap of three weeks or more is mature.
+  const MATURE = 21;
+  function stage(card) {
+    if (!scheduled(card)) return 'new';
+    if (!card.days) return 'learning';
+    return Math.round(card.days) < MATURE ? 'young' : 'mature'; // the gap in whole days, as shown
+  }
+
   function accuracy(card) {
     if (!card || !card.answers.length) return null;
     return card.answers.filter((a) => a.ok).length / card.answers.length;
   }
 
-  // Median of the last ten, so one coffee break does not skew it.
-  function typicalTime(card) {
-    const times = card ? card.answers.slice(-10).map((a) => a.ms).sort((a, b) => a - b) : [];
-    if (!times.length) return null;
-    const mid = times.length >> 1;
-    return times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
+  function median(numbers) {
+    if (!numbers.length) return null;
+    const sorted = numbers.slice().sort((a, b) => a - b);
+    const mid = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
+
+  // Median of the last ten, so one coffee break does not skew it.
+  const typicalTime = (card) => (card ? median(card.answers.slice(-10).map((a) => a.ms)) : null);
 
   // The mode that takes longest, once at least two have three answers to compare.
   function slowest(cards, count) {
@@ -96,7 +121,10 @@
     return { key, bag: left };
   }
 
-  const api = { MINUTE, DAY, AGAIN, HARD, GOOD, EASY, review, record, next, nextKey, accuracy, typicalTime, slowest };
+  const api = {
+    MINUTE, DAY, AGAIN, HARD, GOOD, EASY,
+    dayNumber, dayStart, review, record, next, nextKey, stage, accuracy, median, typicalTime, slowest,
+  };
   global.GP = Object.assign(global.GP || {}, { scheduler: api });
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

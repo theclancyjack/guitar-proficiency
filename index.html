@@ -20,6 +20,7 @@
   <nav>
     <a href="#drill" id="tab-drill" data-t="drill"></a>
     <a href="#exam" id="tab-exam" data-t="exam"></a>
+    <a href="#progress" id="tab-progress" data-t="progress"></a>
   </nav>
   <button type="button" class="plain" id="language" data-t="switchTo"></button>
 </header>
@@ -33,7 +34,7 @@
     <div class="segmented" id="levels"></div>
   </div>
 
-  <section id="drill" class="worktop" hidden>
+  <section id="drill-view" class="worktop" hidden>
     <h1 class="title" id="drill-title"></h1>
     <p class="scope" id="drill-status"></p>
     <div class="work">
@@ -70,7 +71,7 @@
     </details>
   </section>
 
-  <section id="exam" hidden>
+  <section id="exam-view" hidden>
     <div class="exam-head">
       <h1 class="title" id="exam-title"></h1>
       <div class="exam-controls">
@@ -93,6 +94,8 @@
     <h2 data-t="resultsTitle"></h2>
     <div id="results"></div>
   </section>
+
+  <section id="progress-view" hidden></section>
 </main>
 
 <footer>
@@ -102,10 +105,14 @@
   <p><span data-t="footBy"></span> <a href="https://theclancyjack.art">Clancy Lin</a></p>
 </footer>
 
+<script src="js/dom.js"></script>
 <script src="js/theory.js"></script>
 <script src="js/exam.js"></script>
 <script src="js/scheduler.js"></script>
+<script src="js/journal.js"></script>
 <script src="js/fretboard.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/app.js"></script>
 </body>

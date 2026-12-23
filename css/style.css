@@ -16,6 +16,11 @@
   --accent: light-dark(#068645, #4cc98a);
   --on-accent: light-dark(#ffffff, #0c1b13);
   --danger: light-dark(#a5281b, #ff9d8f);
+  /* One green, light to dark: more practice, or a longer gap. */
+  --step-1: light-dark(#79c49b, #23633f);
+  --step-2: light-dark(#35a06b, #2f8c5a);
+  --step-3: light-dark(#068645, #4cc98a);
+  --step-4: light-dark(#045c30, #a8efcb);
   --gutter: clamp(1rem, 4vw, 3rem);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -80,10 +85,11 @@ footer p { max-width: 75ch; }
   gap: 1.1rem 2rem;
   grid-template: "title scope" auto "work work" auto "actions actions" auto "tools tools" auto / auto 1fr;
 }
-.title { grid-area: title; font-size: clamp(1.25rem, 1rem + .65vw, 1.7rem); font-weight: 610; letter-spacing: -.02em; }
+.worktop > .title { grid-area: title; }
+.title { font-size: clamp(1.25rem, 1rem + .65vw, 1.7rem); font-weight: 610; letter-spacing: -.02em; }
 .scope { grid-area: scope; color: var(--muted); text-align: right; align-self: end; }
 .work { grid-area: work; display: grid; grid-template: "prompt prompt" auto "neck answer" auto / minmax(0, 1fr) minmax(0, 19rem); gap: 1.1rem 2.25rem; min-width: 0; }
-.prompt { grid-area: prompt; }
+.work > .prompt { grid-area: prompt; }
 .answer { grid-area: answer; }
 .work .neck-frame { grid-area: neck; }
 .actions { grid-area: actions; }
@@ -127,7 +133,7 @@ footer p { max-width: 75ch; }
 .neck .shape { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .32; }
 
 /* ---------- tables ---------- */
-#drill-board, #exam { display: grid; gap: 1rem; }
+#drill-board, #exam-view { display: grid; gap: 1rem; }
 #exam-items { margin-top: 1rem; }
 #drill-board { margin-top: 1rem; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -178,6 +184,57 @@ input { min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid color-mix(i
 .piece-field { display: grid; gap: .25rem; max-width: 26rem; }
 .save { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 
+/* ---------- progress ---------- */
+#progress-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+#progress-view > *, .block > *, .figure > * { min-width: 0; }
+.lead { font-size: 1.15rem; max-width: 65ch; }
+.caption { color: var(--muted); max-width: 75ch; min-height: 1.5em; }
+.block { display: grid; gap: .6rem; margin-top: 1.75rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; list-style: none; padding: 0; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: .4rem; }
+.swatch { width: .85rem; height: .85rem; }
+
+.history :is(th, td):nth-child(n + 3) { white-space: nowrap; }
+
+.scroll-x { overflow-x: auto; }
+.chart { display: block; width: 100%; height: auto; border-radius: .4rem; touch-action: manipulation; }
+.chart text { font-size: 13px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.chart .quiet, .calendar text { fill: var(--muted); }
+.calendar text { font-size: 12px; }
+.calendar { min-width: 55rem; }
+.calendar:focus-visible { outline-offset: -2px; }
+.day, .stage-new { fill: var(--surface); }
+.level-1, .stage-learning { fill: var(--step-1); }
+.level-2 { fill: var(--step-2); }
+.level-3, .stage-young { fill: var(--step-3); }
+.level-4, .stage-mature { fill: var(--step-4); }
+.swatch .stage-new { stroke: var(--line); stroke-width: 2; }
+.day.on { stroke: var(--ink); stroke-width: 2; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1.75rem 2.5rem; margin-top: 1.75rem; }
+.figure { display: grid; gap: .5rem; align-content: start; }
+.figure .caption { min-height: 3em; }
+.axis { stroke: var(--line); }
+.bar path { fill: var(--step-3); }
+.bar.on path { fill: var(--ink); }
+.trend { fill: none; stroke: var(--step-3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.point circle { fill: var(--step-3); stroke: var(--paper); stroke-width: 2; paint-order: stroke; }
+.point .guide { stroke: none; }
+.point.on .guide { stroke: var(--muted); }
+.point.on circle { fill: var(--ink); }
+
+.mode-row { display: grid; gap: .4rem; }
+.mode-row h3 { font-size: 1rem; font-weight: 600; }
+.mode-row ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; list-style: none; margin: 0; padding: 0; }
+.mode { display: grid; align-content: space-between; gap: .25rem; min-height: 4.25rem; padding: .5rem .6rem; border-radius: .4rem; line-height: 1.25; background: var(--surface); }
+.mode strong { font-weight: 600; }
+.mode span { font-size: .9rem; }
+.mode.stage-learning { background: var(--step-1); }
+.mode.stage-young { background: var(--step-3); color: var(--on-accent); }
+.mode.stage-mature { background: var(--step-4); color: var(--on-accent); }
+#progress-view [role="status"]:empty { display: none; }
+
 /* ---------- phone ---------- */
 @media (max-width: 47rem) {
   .site { flex-wrap: wrap; justify-content: space-between; row-gap: 0; padding-bottom: .25rem; }
@@ -198,13 +255,17 @@ input { min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid color-mix(i
   .board-table .wide { display: none; }
   .board-table th, .board-table td { padding-right: .5rem; overflow-wrap: anywhere; }
   .item { grid-template-columns: minmax(0, 1fr); }
+  .mode-row ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #progress-view table { font-size: .95rem; }
+  #progress-view :is(th, td) { padding-right: .5rem; }
+  .figure .caption { min-height: 0; }
   .score { justify-items: start; }
   .path { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media print {
   :root { color-scheme: light; }
-  .site nav, .site button, .levels, #timer, #new-exam, #print, .redraw, .save, #chord-list, #results, #exam > h2, footer { display: none !important; }
+  .site nav, .site button, .levels, #timer, #new-exam, #print, .redraw, .save, #chord-list, #results, #exam-view > h2, footer { display: none !important; }
   .call { background: none; padding: .1rem 0; font-size: 1rem; }
   .call::after { display: none; }
   .item { break-inside: avoid; padding-block: .5rem; }
