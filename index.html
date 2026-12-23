@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guitar Proficiency</title>
+<meta name="claude:search" content="Guitar proficiency practice: a spaced-repetition drill for the seven modes in random keys, and a mock exam generator for levels 1 to 8.">
+<meta name="description" content="Drill the seven modes in random keys and run a mock guitar proficiency exam for levels 1 to 8.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site">
+  <p class="brand" data-t="brand"></p>
+  <nav>
+    <a href="#drill" id="tab-drill" data-t="drill"></a>
+    <a href="#exam" id="tab-exam" data-t="exam"></a>
+  </nav>
+  <button type="button" class="plain" id="language" data-t="switchTo"></button>
+</header>
+
+<main>
+  <noscript><p>This page needs JavaScript to draw questions.</p></noscript>
+  <p class="warning" id="storage-warning" data-t="noStorage" hidden></p>
+
+  <div class="levels" role="group" aria-labelledby="levels-label">
+    <span id="levels-label" data-t="level"></span>
+    <div class="segmented" id="levels"></div>
+  </div>
+
+  <section id="drill" class="worktop" hidden>
+    <h1 class="title" id="drill-title"></h1>
+    <p class="scope" id="drill-status"></p>
+    <div class="work">
+      <p class="prompt" id="prompt"></p>
+      <div class="answer" id="answer" aria-live="polite"></div>
+      <div class="neck-frame" id="drill-neck"></div>
+    </div>
+    <div class="actions">
+      <div class="ask" id="ask">
+        <button type="button" class="primary" id="show"><span data-t="show"></span></button>
+        <button type="button" id="skip"><span data-t="skip"></span></button>
+      </div>
+      <div class="ratings" id="ratings" hidden></div>
+    </div>
+    <div class="tools" id="drill-tools"></div>
+  </section>
+
+  <section id="drill-board" hidden>
+    <h2 data-t="boardTitle"></h2>
+    <table class="board-table">
+      <thead><tr>
+        <th scope="col" data-t="colMode"></th>
+        <th scope="col" class="wide" data-t="colFormula"></th>
+        <th scope="col" data-t="colAccuracy"></th>
+        <th scope="col" data-t="colTime"></th>
+        <th scope="col" data-t="colNext"></th>
+      </tr></thead>
+      <tbody id="board"></tbody>
+    </table>
+    <button type="button" class="plain" id="reset-drill"></button>
+    <details>
+      <summary data-t="howTitle"></summary>
+      <ul id="how"></ul>
+    </details>
+  </section>
+
+  <section id="exam" hidden>
+    <div class="exam-head">
+      <h1 class="title" id="exam-title"></h1>
+      <div class="exam-controls">
+        <output class="total" id="total"></output>
+        <span class="clock" id="clock" role="timer"></span>
+        <button type="button" id="timer"></button>
+        <button type="button" id="new-exam" data-t="newExam"></button>
+        <button type="button" id="print" data-t="print" hidden></button>
+      </div>
+    </div>
+    <div id="exam-items"></div>
+    <div class="save">
+      <button type="button" class="primary" id="save-result" data-t="saveResult"></button>
+      <span id="save-note" role="status"></span>
+    </div>
+    <details id="chord-list">
+      <summary id="chord-list-title"></summary>
+      <div id="chord-list-body"></div>
+    </details>
+    <h2 data-t="resultsTitle"></h2>
+    <div id="results"></div>
+  </section>
+</main>
+
+<footer>
+  <p data-t="footUnofficial"></p>
+  <p data-t="footData"></p>
+  <p><span data-t="footSheet"></span> <a href="https://claude.ai/artifact/2fq5cFuYVF1ZRn8rno2k2x" data-t="footCreditName"></a>.</p>
+  <p><span data-t="footBy"></span> <a href="https://theclancyjack.art">Clancy Lin</a></p>
+</footer>
+
+<script src="js/theory.js"></script>
+<script src="js/exam.js"></script>
+<script src="js/scheduler.js"></script>
+<script src="js/fretboard.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
