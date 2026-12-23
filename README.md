@@ -4,7 +4,7 @@
 
 Works in your browser, on a computer or a phone. Nothing to install and no account.
 
-Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time. The interface is in English and Traditional Chinese, and follows your light or dark setting.
+Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time. It opens in English, with a button for Traditional Chinese, and follows your light or dark setting.
 
 [![The mode drill showing an answer on the fretboard](docs/drill.png)](https://theclancyjack.github.io/guitar-proficiency/#drill-3)
 

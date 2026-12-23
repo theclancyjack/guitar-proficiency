@@ -21,7 +21,7 @@
   // ---------- saved state ----------
   const STORE = 'guitar-proficiency-v1';
   const state = {
-    language: (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en',
+    lang: 'en',
     view: 'drill',
     level: 3,
     drill: { ask: 'both', neck: 'position', labels: 'degrees', scales: {}, bag: [], lastKey: null, day: '', count: 0 },
@@ -45,7 +45,7 @@
     $('storage-warning').hidden = storageWorks;
   }
 
-  let t = i18n[state.language];
+  let t = i18n[state.lang];
 
   // ---------- drill ----------
   let question = null; // { index, kind, form, mode, shown, startedAt, elapsed, ms }
@@ -455,7 +455,7 @@
       $('results').replaceChildren(line('none', t.noResults));
       return;
     }
-    const date = new Intl.DateTimeFormat(state.language === 'zh' ? 'zh-TW' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const date = new Intl.DateTimeFormat(state.lang === 'zh' ? 'zh-TW' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const clear = el('button', { type: 'button', class: 'plain', id: 'clear-results' }, t.clearResults);
     $('results').replaceChildren(
       el('table', {},
@@ -493,7 +493,7 @@
   function render() {
     document.documentElement.lang = t.lang;
     for (const node of document.querySelectorAll('[data-t]')) node.textContent = t[node.dataset.t];
-    $('language').lang = i18n[state.language === 'zh' ? 'en' : 'zh'].lang;
+    $('language').lang = i18n[state.lang === 'zh' ? 'en' : 'zh'].lang;
     $('levels').replaceChildren(...E.LEVELS.map((level) => el('button', {
       type: 'button', id: `level-button-${level}`, 'aria-pressed': String(level === state.level),
       onclick() { go(state.view, level); $(`level-button-${level}`).focus(); },
@@ -522,8 +522,8 @@
     ask();
   });
   $('language').addEventListener('click', () => {
-    state.language = state.language === 'zh' ? 'en' : 'zh';
-    t = i18n[state.language];
+    state.lang = state.lang === 'zh' ? 'en' : 'zh';
+    t = i18n[state.lang];
     save();
     render();
   });
