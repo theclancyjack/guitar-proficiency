@@ -1,10 +1,14 @@
 # Guitar Proficiency
 
-Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time.
+### [Open the demo](https://theclancyjack.github.io/guitar-proficiency/)
 
-![The mode drill showing an answer on the fretboard](docs/drill.png)
+Works in your browser, on a computer or a phone. Nothing to install and no account.
 
-It runs in the browser with no account, no server and no build step. The interface is in English and Traditional Chinese, and follows your light or dark setting.
+Practice for a guitar proficiency exam, levels 1 to 8. Drill the seven modes in random keys, then sit a mock exam that calls new scales, triads, chords and arpeggios every time. The interface is in English and Traditional Chinese, and follows your light or dark setting.
+
+[![The mode drill showing an answer on the fretboard](docs/drill.png)](https://theclancyjack.github.io/guitar-proficiency/#drill-3)
+
+Go straight to the mock exam for your level: [1](https://theclancyjack.github.io/guitar-proficiency/#exam-1) · [2](https://theclancyjack.github.io/guitar-proficiency/#exam-2) · [3](https://theclancyjack.github.io/guitar-proficiency/#exam-3) · [4](https://theclancyjack.github.io/guitar-proficiency/#exam-4) · [5](https://theclancyjack.github.io/guitar-proficiency/#exam-5) · [6](https://theclancyjack.github.io/guitar-proficiency/#exam-6) · [7](https://theclancyjack.github.io/guitar-proficiency/#exam-7) · [8](https://theclancyjack.github.io/guitar-proficiency/#exam-8)
 
 ## Why it exists
 
@@ -18,53 +22,16 @@ My first version was a flashcard deck with one card for every key, mode and ques
 
 1. Pick your level. It sets the parent scale: major, melodic minor, harmonic minor or harmonic major.
 2. Read the call, such as "C♯ Dorian ♯11" or "4th mode of G♯ harmonic minor". Play it.
-3. Press Space to see the notes, the formula, the chord it goes with and the shape on the neck.
-4. Rate yourself with 1 to 4. Space again means Good. S skips.
+3. Tap **Show answer**, or press Space, to see the notes, the formula, the chord it goes with and the shape on the neck.
+4. Rate how it went. On a keyboard, 1 to 4 rate, Space again means Good, and S skips.
 
 The table underneath shows accuracy, typical answer time and next review for each mode, and flags the slowest.
 
 **Mock exam**
 
-![A level 3 mock exam](docs/exam.png)
+[![A level 3 mock exam](docs/exam.png)](https://theclancyjack.github.io/guitar-proficiency/#exam-3)
 
 Every item draws its own calls. Play one, then open it to check the notes and see every place they fall on the neck. Score yourself out of 100, run the timer if you want pressure, and save the result to compare with the next one. You can redraw a single item or the whole exam, and print it for someone else to call.
-
-## Running it
-
-Download the repository and open `index.html`. That is all it needs.
-
-To serve it locally instead:
-
-```sh
-npm start        # python3 -m http.server 8000
-```
-
-Links can open a level directly: `index.html#drill-3` or `index.html#exam-5`.
-
-## How it works
-
-| File | What it does |
-|---|---|
-| `js/theory.js` | Spelling, modes, chords, neck positions and voice leading. Pure functions, no DOM. |
-| `js/exam.js` | The eight levels as data, and the generator that draws random calls. |
-| `js/scheduler.js` | Spaced repetition for seven cards, plus accuracy and speed. |
-| `js/fretboard.js` | Draws the neck as SVG. |
-| `js/i18n.js` | Interface text in both languages. |
-| `js/app.js` | State, storage and the page itself. |
-
-**Spelling comes from formulas.** Each scale and chord is written once, as text like `1 2 ♭3 ♯4 5 6 ♭7`. The code gives every degree its own letter name first and works out the accidental second, so G♯ harmonic minor gets an F♯♯ and not a G. When a root has two names, the one with fewer accidentals wins.
-
-**The schedule is a small take on SM-2.** Again brings a mode back in a minute. Three Goods, each in a different key, move it to the next day, and the gaps grow from there. When nothing is due, extra practice leans toward the modes you miss or take longest on without changing the schedule. Keys come from a shuffled bag of twelve, so all of them turn up.
-
-**Triads are voice-led by search.** For cycles and the level 8 sequences the code tries every inversion and octave, and keeps the path where the three voices move least.
-
-## Tests
-
-```sh
-npm test
-```
-
-They need Node 22 or newer and no packages. They check, among other things, that all 28 mode names match their formulas, that a mode and its parent scale share the same notes in all twelve keys, that diatonic cycles keep the common tones they should, and that each level draws only what the level sheet asks for.
 
 ## Where the content comes from
 
@@ -87,3 +54,5 @@ Made by [Clancy Lin](https://theclancyjack.art) with Claude Code. The layout sta
 Text is set in [Instrument Sans](https://github.com/Instrument/instrument-sans). The ♭ ♮ ♯ and Δ signs come from [Noto](https://github.com/notofonts), resized to match. Both are under the SIL Open Font License, included in `fonts/`.
 
 Code is released under the [MIT License](LICENSE).
+
+Want to change the code? See [DEVELOPMENT.md](DEVELOPMENT.md).
